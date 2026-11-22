@@ -65,7 +65,9 @@ flowchart TD
 
 **3. Find the cube.** Each cube is known in the block frame. With the table rotated by $\varphi$, in the world it is:
 
-$$\mathbf{p}^W = \mathbf{T}^W_{T}\,\mathbf{R}_z(\varphi)\,\mathbf{p}^B$$
+$$\tilde{\mathbf{p}}^W = \mathbf{T}^W_T\,\mathbf{T}_z(\varphi)\,\tilde{\mathbf{p}}^B, \qquad \tilde{\mathbf{p}} = \begin{bmatrix} \mathbf{p} \\ 1 \end{bmatrix}$$
+
+The formula is in homogeneous coordinates: $\mathbf{T}^W_T$ and $\mathbf{T}_z(\varphi)$, the rotation about z, are 4 x 4 matrices, and the point carries a 1 as its fourth coordinate. The table frame is only shifted from the world, so it is the same as $\mathbf{p}^W = \mathbf{t}^W_T + \mathbf{R}_z(\varphi)\,\mathbf{p}^B$, with the 3 x 3 rotation $\mathbf{R}_z(\varphi)$ and the position $\mathbf{t}^W_T$ of the table top. In the code, `SE3.Rz(phi)` is the 4 x 4 rotation and `SE3 * p` adds the 1 by itself.
 
 **4. Move the tool.** Closed-loop resolved-rate control drives the tip of the chisel to the cube. The error $\mathbf{e}$ holds the position of the tip, $\mathbf{x}^\ast - \mathbf{k}(\mathbf{q})$, and the axis of the chisel, $\mathbf{a} \times \mathbf{a}^\ast$. The Panda has more joints than the task needs, so a second task in the null space pulls the arm toward the IK pose of the target:
 
