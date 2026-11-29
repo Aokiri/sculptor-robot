@@ -35,3 +35,27 @@ def test_capsule_spheres_include_both_ends_without_gaps():
     distances = np.linalg.norm(offsets, axis=1)
     assert np.all(distances <= 0.05 + 1e-12)
     assert np.all(radii >= 0.1)
+
+
+def test_each_sphere_sits_in_the_frame_of_its_own_link():
+    import roboticstoolbox as rtb
+    import spatialmath as sm
+    from sculptor.cell import Cell
+    from sculptor.collision import Hitboxes
+
+    # Taking the spheres back to the frame of their link, with fkine of that link, must give
+    # the centers stored in that frame, at any joints
+    robot = rtb.models.Panda()
+    hitboxes = Hitboxes(robot, Cell())
+    hand = sm.SE3(robot.grippers[0].links[0].Ts)
+    q = robot.qr + 0.3
+    world, _ = hitboxes.world(q)
+    first = 0
+    for name, centers, _ in hitboxes._links:
+        if name == "panda_hand":
+            T = robot.fkine(q, end="panda_link8") * hand
+        else:
+            T = robot.fkine(q, end=name)
+        back = (T.inv() * world[first:first + len(centers)].T).T
+        np.testing.assert_allclose(back, centers, atol=1e-9)
+        first += len(centers)
