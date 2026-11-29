@@ -7796,19 +7796,19 @@ a.anchor-link {
 <!-- End of mermaid configuration --></head>
 <body class="jp-Notebook" data-jp-theme-light="true" data-jp-theme-name="JupyterLab Light">
 <main>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=3d8566e7">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0f76821c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h1 id="Swift-scene-capacity">Swift scene capacity<a class="anchor-link" href="#Swift-scene-capacity">¶</a></h1><p>The marble block is drawn in Swift as many small cubes, so the size of a cube depends on how many objects the scene can hold. Here we measure the time of a simulation step with the robot, the table and the block in three cases (the scene standing still, the block turning with the table, cubes being removed).</p>
-<p>The timings depend on the machine and the browser. They were measured on an Intel Core i7-14700HX with 16 GB of RAM, Windows 11 and Firefox.</p>
+<h1 id="Swift-scene-capacity">Swift scene capacity<a class="anchor-link" href="#Swift-scene-capacity">¶</a></h1><p>Swift draws the marble block as one object per cube, so the size of a cube depends on how many objects Swift can update in time. Here we time one step of the scene with the robot, the table and the block, in three cases: the scene still, the block turning with the table, and cubes being removed.</p>
+<p>The times change with the machine; these come from an Intel Core i7-14700HX with 16 GB of RAM, Windows 11 and Firefox.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=f1f07f43">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=83300946">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -7857,15 +7857,13 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=329247cf">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=09b5973c">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Block-and-table">Block and table<a class="anchor-link" href="#Block-and-table">¶</a></h2><p>Each cube is stored once, in the frame of the block. The block sits on the table top and turns with it by an angle $\varphi$, so a point of the block is in the world at</p>
-<p>$$\tilde{\mathbf{p}}^W = \mathbf{T}^W_T\,\mathbf{T}_z(\varphi)\,\tilde{\mathbf{p}}^B, \qquad \tilde{\mathbf{p}} = \begin{bmatrix} \mathbf{p} \\ 1 \end{bmatrix}$$</p>
-<p>The formula is in homogeneous coordinates: $\mathbf{T}^W_T$ and $\mathbf{T}_z(\varphi)$, the rotation about z, are 4 x 4 matrices, and the point carries a 1 as its fourth coordinate. The table frame is only shifted from the world, so it is the same as $\mathbf{p}^W = \mathbf{t}^W_T + \mathbf{R}_z(\varphi)\,\mathbf{p}^B$, with the 3 x 3 rotation $\mathbf{R}_z(\varphi)$ and the position $\mathbf{t}^W_T$ of the table top. In the code, <code>SE3.Rz(phi)</code> is the 4 x 4 rotation and <code>SE3 * p</code> adds the 1 by itself.</p>
+<h2 id="Test-block">Test block<a class="anchor-link" href="#Test-block">¶</a></h2><p>A block of 0.30 x 0.30 x 0.45 m on the table, filled with cubes of one size. <code>place</code> puts every cube where the block is when the table has turned by <code>phi</code>.</p>
 </div>
 </div>
 </div>
@@ -7922,13 +7920,13 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=0f7dc3e8">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=1abee31d">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Scene-test">Scene test<a class="anchor-link" href="#Scene-test">¶</a></h2><p><code>test_scene</code> builds the scene for one cube size and returns the time to add the block and the mean time of a step in the three cases. Swift runs as fast as it can (<code>realtime=False</code>), so the step time is the cost of the update itself.</p>
+<h2 id="Scene-test">Scene test<a class="anchor-link" href="#Scene-test">¶</a></h2><p><code>test_scene</code> builds the scene for one cube size and returns the time to add the block and the mean time of a step in each case. Swift runs as fast as it can (<code>realtime=False</code>), so the step time is what drawing the step costs.</p>
 </div>
 </div>
 </div>
@@ -7994,7 +7992,7 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=12e35a78">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=4e1e5864">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
@@ -8042,25 +8040,25 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=b150c6a5">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=6c9b7452">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<p>With the medium cubes the largest mean step time is 0.0186 s (turning the block), well under the 0.05 s of simulated time that each step stands for, so a replay can run in real time. With the small cubes a step takes 0.0584 s while turning the block and 0.0582 s while removing cubes, longer than the step itself, so a replay would fall behind.</p>
-<p>We use cubes of 0.03 m. Adding the block (<code>add [s]</code>) happens once at the start, so it does not weigh in the choice.</p>
+<p>Each step of the simulation stands for 0.05 s. With cubes of 0.03 m the slowest step takes 0.0186 s (turning the block), so a replay keeps up with real time. With cubes of 0.02 m a step takes 0.0584 s while turning and 0.0582 s while removing, more than the 0.05 s it stands for, so the replay falls behind.</p>
+<p>We use cubes of 0.03 m. Adding the block happens once at the start, so its time does not count.</p>
 </div>
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=1b8ed4bb">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=02130dea">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Recording">Recording<a class="anchor-link" href="#Recording">¶</a></h2><p>The scene of the test with the medium cubes, recorded once. The block turns with the table for a quarter of a turn, and then cubes are removed one by one by their id. It is a test of the scene; the arm does not carve yet.</p>
+<h2 id="Recording">Recording<a class="anchor-link" href="#Recording">¶</a></h2><p>The test scene with cubes of 0.03 m: the block turns a quarter of a turn with the table, and then cubes are removed one by one. The arm does not move yet.</p>
 </div>
 </div>
 </div>
@@ -8121,14 +8119,14 @@ a.anchor-link {
 </div>
 </div>
 </div>
-<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=7baa232d">
+<div class="jp-Cell jp-MarkdownCell jp-Notebook-cell" id="cell-id=659b1868">
 <div class="jp-Cell-inputWrapper" tabindex="0">
 <div class="jp-Collapser jp-InputCollapser jp-Cell-inputCollapser">
 </div>
 <div class="jp-InputArea jp-Cell-inputArea"><div class="jp-InputPrompt jp-InputArea-prompt">
 </div><div class="jp-RenderedHTMLCommon jp-RenderedMarkdown jp-MarkdownOutput" data-mime-type="text/markdown">
-<h2 id="Summary">Summary<a class="anchor-link" href="#Summary">¶</a></h2><p>The next notebooks use cubes of 0.03 m (section Cube size), defined once as <code>CUBE_SIZE</code> in <code>src/sculptor/model.py</code>. Swift is set up with <code>fix_mesh_paths</code> from <code>src/sculptor/scene.py</code> before anything is added, and cubes are removed by the id that <code>env.add</code> returns, so Swift does not search its list of objects at every removal.</p>
-<p>In section Cube size the step time grows with the number of cubes in the three cases. With the medium cubes, turning the block takes longer than standing still (0.0186 s against 0.0054 s), because every cube gets a new pose. This is why the table turns only between sectors. Leaving out the inside of the statue, which is never visible, is optional (<code>drop_interior</code> in <code>src/sculptor/model.py</code>).</p>
+<h2 id="Summary">Summary<a class="anchor-link" href="#Summary">¶</a></h2><p>The next notebooks use cubes of 0.03 m (<code>CUBE_SIZE</code> in <code>src/sculptor/model.py</code>). Every notebook calls <code>fix_mesh_paths</code> (<code>src/sculptor/scene.py</code>) before it adds anything to Swift, since on Windows Swift cannot load the meshes without it, and removes cubes by the id that <code>env.add</code> returns.</p>
+<p>Turning the block costs more than keeping it still (0.0186 s against 0.0054 s per step with cubes of 0.03 m), because every cube gets a new pose at every step. This is one reason the table turns only between the sides of the block (section Cube size).</p>
 </div>
 </div>
 </div>
