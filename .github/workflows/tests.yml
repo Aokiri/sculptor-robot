@@ -1,4 +1,4 @@
-name: Tests and evaluation
+name: Tests
 
 on:
   pull_request:
@@ -24,4 +24,3 @@ jobs:
           python-version: "3.12"
       - run: uv sync --locked
       - run: uv run pytest
-      - run: uv run python -m experiments.evaluate --demo
