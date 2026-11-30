@@ -6,7 +6,7 @@
 
 A Panda arm carves a statue out of a marble block that sits on a rotating table. Everything is simulated, with Python and the Robotics Toolbox for the control and Swift for the 3D view.
 
-Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: the frames of the cell, the voxelization of a 3D model, the reach and collision checks, the controller of the arm, the table following a motion profile with a PID, the full carving of the pawn saved as a log, the comparison of open and closed loop with noise on the joints, and the replay with the model on top.
+Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: the frames of the cell, the voxelization of a 3D model, the reach and collision checks, the controller of the arm, the table following a motion profile with a PID, the full carving of the pawn saved as a log, the comparison of open and closed loop with noise on the joints, and the replay with the model on top. On top of it, notebook 08 adds a rough tool, a finishing pass with other orientations of the chisel and an adaptive retreat, which carve the whole block without touching the pawn (see Extensions below).
 
 <table>
   <tr>
@@ -41,12 +41,12 @@ Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: th
   </tr>
   <tr>
     <td width="33%"><img src="results/recordings/07_replay_model.gif" alt="The carved pawn with the model on top"></td>
-    <td width="33%"></td>
+    <td width="33%"><img src="results/recordings/08_extension_finish.gif" alt="The finishing pass of the extension"></td>
     <td width="33%"></td>
   </tr>
   <tr>
     <td>The carved pawn with the 3D model on top (notebook 07)</td>
-    <td></td>
+    <td>Extension: the arm turns its base at the toolbox and carves the cubes the chisel could not reach (notebook 08)</td>
     <td></td>
   </tr>
 </table>
@@ -108,6 +108,16 @@ Each choice was measured in a notebook before fixing it in `src/sculptor/`.
 
 **Limitations.** The 35 blocked marble cubes stay in the block (03, 07). During the moves between sides a hitbox still touches the block at 29 steps; the tip does not enter a cube there, but a real hand would graze it (04). The disturbance on the table, 2 N m, is an assumed value, and after each turn the cuts use the exact angle of the side, while the table stops within 1 mm at the corner of the block (05). With 0.005 rad of noise on the joints even the closed loop removes 14.6 statue cubes on average (06).
 
+## Extensions
+
+Each extension is an option of `make_plan` and `make_schedule`; with one plan and one retreat the carving is the minimum. Notebook 08 compares each one with the minimum, without noise.
+
+| Extension | What it does | Against the minimum | Owner |
+|-----------|--------------|---------------------|-------|
+| Toolbox and rough tool | A tool 5 cm wide removes groups of 2 x 2 x 2 marble cubes before the chisel; the arm changes tools at the toolbox | 42.38 min instead of 62.43, the same 35 marble cubes left | Alan |
+| Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 47.39 min | Alan |
+| Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block on its way | 0 hitbox contacts instead of 29 | Alan |
+
 ## Folders
 
 ```
@@ -127,12 +137,12 @@ Modules in `src/sculptor/`:
 | Module | Content |
 |--------|---------|
 | `scene.py` | Drawing the table, the block, the chisel and the 3D model in Swift, replaying a saved run (`replay`), recording scenes as GIFs, and `fix_mesh_paths` so Swift loads meshes on Windows |
-| `cell.py` | Frames of the cell (table, block, chisel tip), the tilt and the sizes of the chisel, the angles of the sides and `wrap_angle` |
+| `cell.py` | Frames of the cell (table, block, chisel tip), the tilt and the sizes of the chisel, the tools (`Tool`, `CHISEL`, `ROUGH`), the angles of the sides and `wrap_angle` |
 | `model.py` | The block as voxels, the voxelization of a 3D model (`voxelize`), the cube size and the height of the statue |
-| `collision.py` | Sphere hitboxes of the last links, the hand and the chisel, the cubes they block, and which cube the point of the chisel is in |
+| `collision.py` | Sphere hitboxes of the last links, the hand and the tool, the targets they block, and which cubes the point of a tool removes (`cubes_at`) |
 | `controller.py` | Resolved-rate control of the chisel tip with the posture task, and the moves in joint space; the joints stop at their limits |
 | `table.py` | The turning table (an inertia with a constant disturbance), its motion profile, the PID on its angle with its gains, and a whole turn (`turn`) |
-| `carving.py` | The plan (`make_plan`: carving order, table angles, IK poses, blocked cubes), the schedule of moves (`make_schedule`), a run with or without feedback and noise (`run`) and its saved steps (`Log`) |
+| `carving.py` | The plan of one tool (`make_plan`: targets in the carving order, table angles, IK poses, blocked targets, and the finishing pass), the schedule of moves over one or more plans with the tool changes and the adaptive retreat (`make_schedule`), a run with or without feedback and noise (`run`) and its saved steps (`Log`) |
 | `evaluation.py` | What a run did: cubes removed, arrival error of the tip, hitbox contacts |
 
 ## How to reproduce
@@ -173,6 +183,7 @@ On Windows, Swift cannot load meshes out of the box. The notebooks fix this in t
 | `05_table_control` | Models the table, tunes its PID and motion profile, carves the pawn and saves the log | about 2 min |
 | `06_control_comparison` | Compares open and closed loop with noise on the joints, from the saved runs | about 1.5 min from the saved runs, about 5 min with `RECOMPUTE = True` |
 | `07_replay` | Shows the cubes removed and left, compares them with the model, and plays the carving back in Swift | about 1.5 min |
+| `08_extension_toolbox` | Extension: the rough tool, the finishing pass and the adaptive retreat, each against the minimum | about 8 min |
 
 The timings in `00_swift_prototype` depend on the machine and the browser; they were measured on an Intel Core i7-14700HX with 16 GB of RAM, Windows 11 and Firefox.
 
