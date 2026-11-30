@@ -58,19 +58,23 @@ def test_save_and_load_give_the_same_log(small_carving, tmp_path):
     assert loaded.settings == log.settings
 
 
-def test_rough_targets_are_groups_of_eight_marble_cubes():
+def test_rough_targets_are_marble_groups_around_their_point():
     from sculptor.carving import rough_targets
+    from sculptor.collision import cubes_at
     from sculptor.model import from_grid
 
     # A statue of one cube in a corner of a grid of 3 x 3 x 2, so the block is 5 x 5 x 3
     statue = np.zeros((3, 3, 2), dtype=bool)
     statue[0, 0, 0] = True
     voxels = from_grid(statue, 0.03)
-    groups = rough_targets(voxels)
-    assert len(groups) > 0
-    for cubes in groups:
-        assert len(cubes) == 8
+    groups, points = rough_targets(voxels)
+    assert len(groups) == len(points) > 0
+    lowest = voxels.centers[:, 2].min()
+    for cubes, point in zip(groups, points):
+        assert 1 <= len(cubes) <= 8
         assert not voxels.is_statue[cubes].any()
-        # The 8 cubes of a group are a 2 x 2 x 2 block: one cube apart along each axis
-        span = voxels.centers[cubes].max(axis=0) - voxels.centers[cubes].min(axis=0)
-        np.testing.assert_allclose(span, [0.03, 0.03, 0.03])
+        # The rough tool at the point removes exactly the cubes of the group
+        removed = cubes_at(point, voxels.centers, voxels.size, cut=2)
+        np.testing.assert_array_equal(np.sort(removed), np.sort(cubes))
+        # No group reaches under the block
+        assert point[2] - voxels.size / 2 >= lowest - 1e-9

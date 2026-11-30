@@ -43,30 +43,41 @@ def chisel_targets(voxels: Voxels, removed: np.ndarray) -> list[np.ndarray]:
     return targets
 
 
-def rough_targets(voxels: Voxels) -> list[np.ndarray]:
-    """Groups of 2 x 2 x 2 cubes that are all marble, laid on the block to cover as much marble as possible.
+def rough_targets(voxels: Voxels) -> tuple[list[np.ndarray], np.ndarray]:
+    """Groups of 2 x 2 x 2 cubes without statue, laid on the block to cover as much marble as possible,
+    and the point of the tool for each group (K, 3), the center of the group in the block frame.
 
     Along each axis the groups can start on the first or on the second cube of the block; of the 8 ways
-    to lay them, we keep the one with the most groups.
+    to lay them, we keep the one that covers the most cubes. At the sides and the top of the block a group
+    can be cut short, and the tool still goes to the center of the whole group, partly outside the block.
+    Otherwise the outer layer left out of the groups would stay in the way of the tool.
     """
+    corner = voxels.centers.min(axis=0)
     # Position of every cube on the grid of the block, counted in cubes from the corner
-    grid = np.round((voxels.centers - voxels.centers.min(axis=0)) / voxels.size).astype(int)
+    grid = np.round((voxels.centers - corner) / voxels.size).astype(int)
     best: list[np.ndarray] = []
+    best_points = np.empty((0, 3))
+    best_covered = 0
     for start in itertools.product([0, 1], repeat=3):
+        shift = np.array(start)
         # Cubes that fall in the same group share the same (x // 2, y // 2, z // 2)
         groups: dict[tuple[int, int, int], list[int]] = {}
-        for cube, (x, y, z) in enumerate(grid - np.array(start)):
-            if x < 0 or y < 0 or z < 0:
-                continue  # before the first group
+        for cube, (x, y, z) in enumerate(grid - shift):
             groups.setdefault((x // 2, y // 2, z // 2), []).append(cube)
-        # Only whole groups without statue: at the far side of the block a group can be cut short
-        full = []
-        for cubes in groups.values():
-            if len(cubes) == 8 and not voxels.is_statue[cubes].any():
-                full.append(np.array(cubes))
-        if len(full) > len(best):
-            best = full
-    return best
+        kept, points, covered = [], [], 0
+        for key, cubes in groups.items():
+            # Grid position of the first cube of the whole group, which can be outside the block
+            first = 2 * np.array(key) + shift
+            if first[2] < 0:
+                continue  # the group would reach under the block, into the table
+            if voxels.is_statue[cubes].any():
+                continue
+            kept.append(np.array(cubes))
+            points.append(corner + (first + 0.5) * voxels.size)
+            covered += len(cubes)
+        if covered > best_covered:
+            best, best_points, best_covered = kept, np.array(points), covered
+    return best, best_points
 
 
 # The plan: in which order, with which table angle and which arm pose
@@ -177,13 +188,13 @@ def make_plan(robot: rtb.Robot, cell: Cell, voxels: Voxels, tool: Tool = CHISEL,
         removed = np.zeros(len(voxels.centers), dtype=bool)
     if tool.cut == 1:
         targets = chisel_targets(voxels, removed)
+        # The point of the chisel goes to the center of its cube
+        points = []
+        for cubes in targets:
+            points.append(voxels.centers[cubes[0]])
+        points = np.array(points)
     else:
-        targets = rough_targets(voxels)
-    # The point of each target: the center of its cubes
-    points = []
-    for cubes in targets:
-        points.append(voxels.centers[cubes].mean(axis=0))
-    points = np.array(points)
+        targets, points = rough_targets(voxels)
 
     order = carving_order(points)
     targets = [targets[k] for k in order]
