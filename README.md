@@ -106,7 +106,7 @@ Each choice was measured in a notebook before fixing it in `src/sculptor/`.
 | PID on the table, $k_p = 40$, $k_d = 20$, $k_i = 40$ | With a constant disturbance the PD stops 2.86 degrees past the goal; the PID stops on it from 5.4 s, the least past the goal of the gains that stop | 05 |
 | The table follows a motion profile of 3 s, with the PID | The PID on the profile goes 2.71 degrees past the goal, against 25.40 on a step, with a largest torque of 4.74 N m against 65.97; the profile alone, without the PID, ends 2240.25 degrees past the goal | 05 |
 
-**Limitations.** The 35 blocked marble cubes stay in the block (03, 07). During the moves between sides a hitbox still touches the block at 29 steps; the tip does not enter a cube there, but a real hand would graze it (04). The disturbance on the table, 2 N m, is an assumed value, and after each turn the cuts use the exact angle of the side, while the table stops within 1 mm at the corner of the block (05). With 0.005 rad of noise on the joints even the closed loop removes 14.6 statue cubes on average (06).
+**Limitations.** The 35 blocked marble cubes stay in the block (03, 07). The hand and chisel hitboxes touch marble at 29 steps of one move on side 0. The tip removes 12 marble cubes during that interval. All 59 table turns clear the block at the sampled angles (04, 08). The disturbance on the table, 2 N m, is an assumed value, and after each turn the cuts use the exact angle of the side, while the table stops within 1 mm at the corner of the block (05). With 0.005 rad of noise on the joints even the closed loop removes 14.6 statue cubes on average (06).
 
 ## Folders
 
@@ -173,6 +173,7 @@ On Windows, Swift cannot load meshes out of the box. The notebooks fix this in t
 | `05_table_control` | Models the table, tunes its PID and motion profile, carves the pawn and saves the log | about 2 min |
 | `06_control_comparison` | Compares open and closed loop with noise on the joints, from the saved runs | about 1.5 min from the saved runs, about 5 min with `RECOMPUTE = True` |
 | `07_replay` | Shows the cubes removed and left, compares them with the model, and plays the carving back in Swift | about 1.5 min |
+| [08_extensions](notebooks/08_extensions.ipynb) ([HTML](html/08_extensions.html)) | Locates hitbox contacts on the pawn, animates the table PID terms and compares two orders within each side | about 2 min |
 
 The timings in `00_swift_prototype` depend on the machine and the browser; they were measured on an Intel Core i7-14700HX with 16 GB of RAM, Windows 11 and Firefox.
 

@@ -75,7 +75,7 @@ class Hitboxes:
 
     @property
     def count(self) -> dict[str, int]:
-        """Number of spheres of each part."""
+        """Sphere counts by part, in the order returned by world()."""
         return {name: len(r) for name, _, r in self._links} | {"chisel": len(self._chisel[1])}
 
     def world(self, q: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
@@ -110,14 +110,27 @@ class Hitboxes:
         return out
 
 
+def _center_cube_distance(centers: np.ndarray, cubes: np.ndarray, size: float) -> np.ndarray:
+    """Distance [m] from each sphere center to each solid cube in the block frame."""
+    # Clipping each coordinate gives the closest point on an axis-aligned cube.
+    points = centers[:, None, :]
+    closest = np.clip(points, cubes - size / 2, cubes + size / 2)
+    return np.linalg.norm(closest - points, axis=2)
+
+
+def sphere_cube_clearance(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: float) -> np.ndarray:
+    """Signed gap [m] for each (sphere, cube) in the block frame. Negative means overlap."""
+    distance = _center_cube_distance(centers, cubes, size)
+    # Inside a cube, add the depth to its nearest face before measuring overlap.
+    sphere, cube = np.nonzero(distance == 0)
+    points, boxes = centers[sphere], cubes[cube]
+    distance[sphere, cube] = np.maximum((boxes - size / 2) - points, points - (boxes + size / 2)).max(axis=1)
+    return distance - radii[:, None]
+
+
 def touched(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: float) -> np.ndarray:
     """For each cube, whether any sphere touches it. Everything in the block frame."""
-    # The point of a box closest to a point c is c clipped to the box, one coordinate at a time.
-    # This works because the cubes are aligned with the axes of the block frame.
-    # Centers (S, 1, 3) against cubes (N, 3) gives every sphere-cube pair at once, as (S, N, 3).
-    closest = np.clip(centers[:, None, :], cubes - size / 2, cubes + size / 2)
-    distance = np.linalg.norm(closest - centers[:, None, :], axis=2)
-    return (distance < radii[:, None]).any(axis=0)
+    return (_center_cube_distance(centers, cubes, size) < radii[:, None]).any(axis=0)
 
 
 def cube_at(point: np.ndarray, cubes: np.ndarray, size: float) -> int:
