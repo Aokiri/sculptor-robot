@@ -19,7 +19,7 @@ from IPython.display import HTML
 from PIL import Image
 
 from sculptor.carving import Log
-from sculptor.cell import CHISEL_LENGTH, CHISEL_RADIUS, TIP_LENGTH, TIP_WIDTH, Cell
+from sculptor.cell import CHISEL_LENGTH, CHISEL_RADIUS, ROUGH, TIP_LENGTH, TIP_WIDTH, Cell
 from sculptor.model import Voxels
 
 # Kept before fix_mesh_paths replaces it, so calling the fix twice does no harm
@@ -49,6 +49,7 @@ STATUE: list[float] = [0.63, 0.32, 0.18, 1.0]   # #a0522d
 WOOD: list[float] = [0.40, 0.30, 0.20, 1.0]
 STEEL: list[float] = [0.30, 0.30, 0.30, 1.0]
 POLISHED_STEEL: list[float] = [0.55, 0.55, 0.58, 1.0]
+ROUGH_TOOL: list[float] = [0.76, 0.49, 0.0, 1.0]   # #c27c00, the rough tool in the figures of notebook 08
 
 # Only used for drawing [m]; the sizes of the chisel are in cell.py
 TABLE_RADIUS: float = 0.22
@@ -58,6 +59,11 @@ TIP_MESH: Path = Path(__file__).resolve().parents[2] / "models" / "chisel_tip.st
 
 # The body of the chisel and its pointed tip, in this order
 Chisel = tuple[sg.Cylinder, sg.Mesh]
+
+# Where the tool that is not in the hand waits, under the floor and out of sight
+AWAY: sm.SE3 = sm.SE3(0.0, 0.0, -5.0)
+# Steps the replay waits at a tool change, before and after it, so the change shows in a recording
+HOLD_STEPS: int = 20
 
 
 def add_table(env: swift.Swift, cell: Cell) -> None:
@@ -101,10 +107,13 @@ def add_model(env: swift.Swift, path: Path, height: float, cell: Cell, phi: floa
 
 
 def replay(env: swift.Swift, log: Log, cubes: list[sg.Cuboid], ids: list[int], robot: rtb.Robot,
-           chisel: "Chisel", cell: Cell, every: int = 1) -> None:
+           chisel: "Chisel", cell: Cell, every: int = 1, rough: sg.Cylinder | None = None,
+           cut: np.ndarray | None = None) -> None:
     """Play a carving log in Swift, drawing one step in every `every`.
 
     Every cube still goes at the step the log removed it, also on the steps that are not drawn.
+    With the rough tool and the cut of each step (Schedule.cut), the hand holds the rough tool where
+    cut is ROUGH.cut and the chisel elsewhere; each tool change is drawn and held for a moment.
     """
     # The cubes removed at each step
     removals: dict[int, list[int]] = {}
@@ -112,18 +121,38 @@ def replay(env: swift.Swift, log: Log, cubes: list[sg.Cuboid], ids: list[int], r
         if step >= 0:
             removals.setdefault(int(step), []).append(cube)
 
+    rough_in_hand = rough is not None and cut[0] == ROUGH.cut
     last = len(log.t) - 1
     angle_shown = None
     for step in range(len(log.t)):
         for cube in removals.get(step, []):
             env.remove(ids[cube])
-        if step % every != 0 and step != last:
+        change = rough is not None and (cut[step] == ROUGH.cut) != rough_in_hand
+        if step % every != 0 and step != last and not change:
             continue
         if log.phi[step] != angle_shown:
             place_block(cubes, log.voxels, cell, log.phi[step])
             angle_shown = log.phi[step]
         robot.q = log.q[step]
-        place_chisel(chisel, robot.fkine(log.q[step], tool=cell.tip))
+        T_tip = robot.fkine(log.q[step], tool=cell.tip)
+        if change:
+            # The arm is at the toolbox: a moment with the old tool, then the new one
+            _hold_tool(env, chisel, rough, rough_in_hand, T_tip, HOLD_STEPS)
+            rough_in_hand = not rough_in_hand
+        _hold_tool(env, chisel, rough, rough_in_hand, T_tip, HOLD_STEPS if change else 1)
+
+
+def _hold_tool(env: swift.Swift, chisel: "Chisel", rough: sg.Cylinder | None, rough_in_hand: bool,
+               T_tip: sm.SE3, steps: int) -> None:
+    """Put the tool in hand at the point, the other one away, and draw it for some steps."""
+    if rough_in_hand:
+        place_chisel(chisel, AWAY)
+        place_rough_tool(rough, T_tip)
+    else:
+        place_chisel(chisel, T_tip)
+        if rough is not None:
+            place_rough_tool(rough, AWAY)
+    for _ in range(steps):
         env.step(0.05)
 
 
@@ -151,6 +180,19 @@ def add_chisel(env: swift.Swift, T_tip: sm.SE3) -> Chisel:
     for part in chisel:
         env.add(part)
     return chisel
+
+
+def place_rough_tool(rough: sg.Cylinder, T_tip: sm.SE3) -> None:
+    """The rough tool, a cylinder that ends at the point."""
+    rough.T = T_tip * sm.SE3(0.0, 0.0, -ROUGH.length / 2)
+
+
+def add_rough_tool(env: swift.Swift, T_tip: sm.SE3) -> sg.Cylinder:
+    """The rough tool: a flat-ended cylinder as wide as the part that cuts (ROUGH.width)."""
+    rough = sg.Cylinder(radius=ROUGH.width / 2, length=ROUGH.length, color=ROUGH_TOOL)
+    place_rough_tool(rough, T_tip)
+    env.add(rough)
+    return rough
 
 
 # Recordings of the notebooks, apart from the numeric results. Names start with the notebook
