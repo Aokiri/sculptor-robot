@@ -28,8 +28,9 @@ def test_touched_handles_inside_nearby_and_distant_cubes():
                                   [True, True, False])
 
 
-def test_touched_uses_strict_overlap_at_tangency():
-    result = touched(np.array([[1.0, 0.0, 0.0]]), np.array([0.5]), np.zeros((1, 3)), 1.0)
+@pytest.mark.parametrize("center, radius", [([1.0, 0.0, 0.0], 0.5), ([0.0, 0.0, 0.0], 0.0)])
+def test_touched_requires_strict_overlap(center, radius):
+    result = touched(np.array([center]), np.array([radius]), np.zeros((1, 3)), 1.0)
     np.testing.assert_array_equal(result, [False])
 
 

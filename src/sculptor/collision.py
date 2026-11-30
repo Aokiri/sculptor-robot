@@ -144,6 +144,25 @@ def touched(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: flo
     return hit
 
 
+def sphere_cube_clearance(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: float) -> np.ndarray:
+    """Gap [m] between each sphere and each cube, (S, N), in the block frame. Negative means they overlap."""
+    low = cubes - size / 2
+    high = cubes + size / 2
+    gap = np.zeros((len(centers), len(cubes)))
+    for s, (center, radius) in enumerate(zip(centers, radii)):
+        closest = np.clip(center, low, high)
+        distance = np.linalg.norm(closest - center, axis=1)
+        # With the center inside a cube that distance is 0. There the distance to the nearest face,
+        # taken as negative, says how deep the center is in the cube.
+        inside = distance == 0
+        to_low = center - low[inside]     # (M, 3) from each lower face up to the center
+        to_high = high[inside] - center   # (M, 3) from the center up to each upper face
+        nearest_face = np.minimum(to_low, to_high).min(axis=1)
+        distance[inside] = -nearest_face
+        gap[s] = distance - radius
+    return gap
+
+
 def cubes_at(point: np.ndarray, cubes: np.ndarray, size: float, cut: int = 1) -> np.ndarray:
     """Indices of the cubes that a tool cutting `cut` cubes per side removes with its point here (block frame).
 
