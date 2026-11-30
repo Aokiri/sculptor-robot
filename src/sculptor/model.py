@@ -71,10 +71,13 @@ def place(mesh: trimesh.Trimesh, height: float) -> trimesh.Trimesh:
 
 def grid_centers(mesh: trimesh.Trimesh, size: float) -> np.ndarray:
     """Centers of a grid of cubes around a placed mesh, as an (n, n, n_z, 3) array."""
-    half = np.ceil(np.abs(mesh.bounds[:, :2]).max() / size)  # cubes from the axis to the side
-    xy = np.arange(-half, half + 1) * size  # odd number of cubes, one column on the axis
-    z = (np.arange(round(mesh.extents[2] / size)) + 0.5) * size
-    return np.stack(np.meshgrid(xy, xy, z, indexing="ij"), axis=-1)
+    widest = np.abs(mesh.bounds[:, :2]).max()     # farthest the mesh goes from the axis, in x or y [m]
+    half = np.ceil(widest / size)                  # cubes from the axis to the side
+    xy = np.arange(-half, half + 1) * size         # odd number of cubes, one column on the axis
+    n_layers = round(mesh.extents[2] / size)
+    z = (np.arange(n_layers) + 0.5) * size         # center of each layer
+    x, y, z = np.meshgrid(xy, xy, z, indexing="ij")
+    return np.stack([x, y, z], axis=-1)
 
 
 def inside(mesh: trimesh.Trimesh, centers: np.ndarray) -> np.ndarray:

@@ -210,8 +210,11 @@ def _save_gif(download: Path, gif: Path, elapsed: float, timeout: float = 120.0)
     """Build the GIF from the downloaded frames, crop and shrink it, and delete the download."""
     _wait_for_download(download, timeout)
     with tarfile.open(download) as tar:
-        names = sorted(m.name for m in tar.getmembers() if m.isfile())[::KEEP_EVERY]
-        frames = [Image.open(io.BytesIO(tar.extractfile(name).read())).convert("RGB") for name in names]
+        names = sorted(member.name for member in tar.getmembers() if member.isfile())
+        frames = []
+        for name in names[::KEEP_EVERY]:
+            data = tar.extractfile(name).read()
+            frames.append(Image.open(io.BytesIO(data)).convert("RGB"))
     # A browser does not draw a tab it does not show, and then the recording misses most frames
     if len(frames) < 0.5 * elapsed * 20 / KEEP_EVERY:
         download.unlink()

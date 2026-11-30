@@ -1,16 +1,24 @@
 import numpy as np
 import pytest
 
-from sculptor.collision import capsule_spheres, cube_at, touched
+from sculptor.collision import capsule_spheres, cubes_at, touched
 
 
 @pytest.mark.parametrize("point, expected", [
-    ([0.0, 0.0, 0.0], 0), ([0.5, 0.0, 0.0], 0),
-    ([2.0, 0.0, 0.0], 1), ([1.0, 0.0, 0.0], -1), ([0.0, 0.0, 1.0], -1),
+    ([0.0, 0.0, 0.0], [0]), ([0.4, 0.0, 0.0], [0]),
+    ([2.0, 0.0, 0.0], [1]), ([1.2, 0.0, 0.0], []), ([0.0, 0.0, 1.0], []),
 ])
-def test_cube_at_inside_boundary_and_outside(point, expected):
+def test_cubes_at_with_one_cube_per_side(point, expected):
     cubes = np.array([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0]])
-    assert cube_at(np.array(point), cubes, size=1.0) == expected
+    np.testing.assert_array_equal(cubes_at(np.array(point), cubes, size=1.0), expected)
+
+
+def test_cubes_at_with_two_cubes_per_side_takes_the_group_around_the_point():
+    # A 3 x 3 x 3 block of unit cubes; the point at a corner shared by 8 of them
+    grid = np.stack(np.meshgrid(*[np.arange(3.0)] * 3, indexing="ij"), axis=-1).reshape(-1, 3)
+    taken = grid[cubes_at(np.array([0.5, 0.5, 0.5]), grid, size=1.0, cut=2)]
+    assert len(taken) == 8
+    assert taken.max() == 1.0
 
 
 def test_touched_handles_inside_nearby_and_distant_cubes():

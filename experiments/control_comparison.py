@@ -50,7 +50,7 @@ def main(jobs: int = 10) -> pd.DataFrame:
     (RESULTS / "logs").mkdir(parents=True, exist_ok=True)
     robot, cell = rtb.models.Panda(), Cell()
     voxels = voxelize(MODELS / "Chess_Pawn.stl", STATUE_HEIGHT)
-    schedule = make_schedule(robot, cell, voxels, make_plan(robot, cell, voxels))
+    schedule = make_schedule(robot, cell, voxels, [make_plan(robot, cell, voxels)])
 
     settings = [Settings(closed_loop=c, posture_task=p, noise_std=n, seed=s)
                 for c in (True, False) for p in (True, False) for n in NOISE_LEVELS for s in SEEDS]

@@ -1,4 +1,6 @@
-"""Frames of the table, the block on it and the chisel tip."""
+"""Frames of the table, the block on it and the chisel tip, and the tools the hand can hold."""
+
+from dataclasses import dataclass
 
 import numpy as np
 import spatialmath as sm
@@ -24,6 +26,24 @@ N_SIDES: int = 4
 TIP_LENGTH: float = CUBE_SIZE
 TIP_WIDTH: float = CUBE_SIZE / 2
 CHISEL_RADIUS: float = CUBE_SIZE / 5
+
+
+@dataclass(frozen=True)
+class Tool:
+    """A tool the hand holds along its z axis: a straight body that ends in a point."""
+
+    name: str
+    tip: sm.SE3     # pose of the point in the frame of the hand
+    length: float   # from the fingers to the point [m]
+    width: float    # of the part that cuts [m]
+    cut: int        # cubes per side it removes at once: 1, or 2 for a group of 2 x 2 x 2
+
+
+# The chisel of the minimum, and a roughing tool that takes a group of 2 x 2 x 2 marble cubes.
+# Both have their point at TIP, so the kinematics (cell.tip) do not change with the tool.
+# The rough tool is a bit narrower than the group, so its hitboxes do not touch the cubes around it.
+CHISEL = Tool("chisel", TIP, CHISEL_LENGTH, TIP_WIDTH, 1)
+ROUGH = Tool("rough", TIP, CHISEL_LENGTH, 0.05, 2)
 
 
 def wrap_angle(angle: np.ndarray | float) -> np.ndarray | float:
@@ -69,7 +89,8 @@ class Cell:
         x, y = self._table_top.t[:2]
         return np.arctan2(-y, -x) - side * 2 * np.pi / N_SIDES
 
-    def tip_target(self, p_W: np.ndarray, tilt: float = APPROACH_TILT) -> sm.SE3:
-        """Pose of the chisel tip at a point of the world, pointing at the table and tilted down."""
+    def tip_target(self, p_W: np.ndarray, tilt: float = APPROACH_TILT, yaw: float = 0.0) -> sm.SE3:
+        """Pose of the chisel tip at a point of the world, pointing at the table, tilted down by tilt
+        and turned sideways by yaw (about the vertical)."""
         x, y = self._table_top.t[:2]
-        return sm.SE3(p_W) * sm.SE3.Rz(np.arctan2(y, x)) * sm.SE3.Ry(np.pi / 2 + tilt)
+        return sm.SE3(p_W) * sm.SE3.Rz(np.arctan2(y, x) + yaw) * sm.SE3.Ry(np.pi / 2 + tilt)
