@@ -41,12 +41,12 @@ Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: th
   </tr>
   <tr>
     <td width="33%"><img src="results/recordings/07_replay_model.gif" alt="The carved pawn with the model on top"></td>
-    <td width="33%"><img src="results/recordings/08_extension_finish.gif" alt="The finishing pass of the extension"></td>
+    <td width="33%"><img src="results/recordings/08_extension_carving.gif" alt="The whole carving with the extensions"></td>
     <td width="33%"></td>
   </tr>
   <tr>
     <td>The carved pawn with the 3D model on top (notebook 07)</td>
-    <td>Extension: the arm turns its base at the toolbox and carves the cubes the chisel could not reach (notebook 08)</td>
+    <td>Extension: the rough tool, the change to the chisel at the toolbox, and the finishing pass (notebook 08)</td>
     <td></td>
   </tr>
 </table>
@@ -114,9 +114,9 @@ The first three are options of `make_plan` and `make_schedule`; with one plan an
 
 | Extension | What it does | Against the minimum | Owner |
 |-----------|--------------|---------------------|-------|
-| Toolbox and rough tool | A tool 5 cm wide removes groups of 2 x 2 x 2 marble cubes before the chisel; the arm changes tools at the toolbox | 42.38 min instead of 62.43, the same 35 marble cubes left | Alan |
-| Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 47.39 min | Alan |
-| Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block on its way | 0 hitbox contacts instead of 29 | Alan |
+| Toolbox and rough tool | A tool 5 cm wide removes groups of 2 x 2 x 2 marble cubes, cut short at the edges of the block, before the chisel; the arm changes tools at the toolbox | 28.46 min instead of 62.43, the same 35 marble cubes left | Alan |
+| Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 33.47 min | Alan |
+| Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block on its way | 0 hitbox contacts, against 29 in the minimum and 59 with the rough tool; 33.55 min in all | Alan |
 | Contact trace | Every sphere-cube overlap of the minimum, during the table turns and the joint-space moves (`contact_trace`) | 0 contacts in the 59 turns; the 29 contact steps are one move on side 0 | Giorgio |
 | PID terms | An animation of the P, I and D torques on a 90-degree step | The integral still pushes at the goal and the table peaks at 115.40 degrees | Giorgio |
 | Radial order | Each side starts with the cubes farthest from the axis instead of the closest to the robot | The same 35 blocked cubes, and an IK pose path of 710.88 rad against 365.50 | Giorgio |
