@@ -281,9 +281,12 @@ def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan
     Between neighbours the tip cuts its way with resolved-rate control. Otherwise it backs out
     along the tool, the table turns if the side changes, the arm moves in joint space to the same
     distance in front of the next target, and the tip goes in with resolved-rate control.
-    Between two plans the arm also stops at the toolbox to change the tool.
+    Between two plans the arm also stops at the toolbox to change the tool. When the joint-space move
+    to the next target would go through the table, the arm folds at the toolbox pose, turns its base
+    there and unfolds instead.
     With one distance in `retreats` the tool always backs out that far. With several (RETREATS),
-    it takes the shortest whose way out and transfer touch no cube still in the block.
+    it takes the shortest whose way out and transfer (or way to the toolbox) touch neither a cube
+    still in the block nor the table.
     """
     # All the targets of all the plans in one list, with the plan each one comes from
     points = np.concatenate([plan.points for plan in plans])
@@ -322,6 +325,25 @@ def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan
                 return True
         return False
 
+    def through_table(path: np.ndarray, tool_plan: int) -> bool:
+        for q_step in path:
+            if hitboxes[tool_plan].touches_table(q_step):
+                return True
+        return False
+
+    def transfer(q_from: np.ndarray, q_to: np.ndarray, tool_plan: int) -> list[tuple[np.ndarray, np.ndarray]]:
+        # The joint-space move between two targets, as (path, goal) pieces: straight in joint space, or,
+        # when that line goes through the table, folded at the toolbox pose with the base turned there
+        direct = joint_move(q_from, q_to, DT, robot.qlim)
+        if not through_table(direct, tool_plan):
+            return [(direct, q_to)]
+        turned = TOOLBOX.copy()
+        turned[0] = q_to[0]
+        fold = joint_move(q_from, TOOLBOX, DT, robot.qlim)
+        turn_base = joint_move(TOOLBOX, turned, DT, robot.qlim)
+        unfold = joint_move(turned, q_to, DT, robot.qlim)
+        return [(fold, TOOLBOX), (turn_base, turned), (unfold, q_to)]
+
     def tip_goal(k: int, back: float = 0.0) -> sm.SE3:
         p_W = cell.block_to_world(points[k], angles[k])[0]
         return cell.tip_target(p_W, tilts[k], yaws[k]) * sm.SE3(0.0, 0.0, -back)
@@ -356,12 +378,18 @@ def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan
             return retreats[0]
         for back in retreats:
             out = servo(robot, cell, q, tip_goal(k - 1, back), ik_pose(k - 1, back), DT)
-            if touches(out, k, plan_of[k - 1], angles[k - 1]):
+            if touches(out, k, plan_of[k - 1], angles[k - 1]) or through_table(out, plan_of[k - 1]):
                 continue
-            # The transfer to the next target only exists inside a plan; between plans the arm goes to the toolbox
             if plan_of[k] == plan_of[k - 1]:
-                across = joint_move(out[-1], ik_pose(k, back), DT, robot.qlim)
+                # The transfer to the next target
+                pieces = transfer(out[-1], ik_pose(k, back), plan_of[k])
+                across = np.concatenate([path for path, _ in pieces])
                 if touches(across, k, plan_of[k], angles[k]):
+                    continue
+            else:
+                # Between plans the arm goes to the toolbox instead
+                to_box = joint_move(out[-1], TOOLBOX, DT, robot.qlim)
+                if touches(to_box, k, plan_of[k - 1], angles[k - 1]) or through_table(to_box, plan_of[k - 1]):
                     continue
             return back
         return retreats[-1]  # none is clean: the longest
@@ -404,7 +432,10 @@ def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan
                 turned = TOOLBOX.copy()
                 turned[0] = q_front[0]
                 q = add_move(joint_move(q, turned, DT, robot.qlim), turned, None, angles[k], k)
-            q = add_move(joint_move(q, q_front, DT, robot.qlim), q_front, None, angles[k], k)
+                q = add_move(joint_move(q, q_front, DT, robot.qlim), q_front, None, angles[k], k)
+            else:
+                for path, goal_q in transfer(q, q_front, plan_of[k]):
+                    q = add_move(path, goal_q, None, angles[k], k)
             q = add_move(servo(robot, cell, q, tip_goal(k), q_ik[k], DT), q_ik[k], tip_goal(k), angles[k], k)
         arrivals.append(len(phi) - 1)
 

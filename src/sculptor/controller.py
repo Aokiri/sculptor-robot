@@ -21,8 +21,21 @@ K_JOINT: float = 2.0
 # The arm backs out this far along the chisel axis before it moves elsewhere [m] (notebook 04)
 RETRACT: float = 0.09
 
+# Largest speed of each joint of the Panda [rad/s]. A command above it is scaled down as a whole
+MAX_SPEED: np.ndarray = rtb.models.Panda().qdlim[:7]
+
 # Steps after which a move that has not reached its target is an error
 MAX_STEPS: int = 600
+
+
+def limit_speed(qd: np.ndarray) -> np.ndarray:
+    """The joint velocity scaled down until no joint goes faster than its limit.
+
+    Every joint is divided by the same number, so the arm still moves in the same direction.
+    """
+    # How many times its limit the fastest joint asks for; at most 1 leaves the command as it is
+    ratio = np.max(np.abs(qd) / MAX_SPEED)
+    return qd / max(1.0, ratio)
 
 
 def rrmc(robot: rtb.Robot, cell: Cell, q: np.ndarray, target: sm.SE3, q_posture: np.ndarray,
@@ -43,7 +56,7 @@ def rrmc(robot: rtb.Robot, cell: Cell, q: np.ndarray, target: sm.SE3, q_posture:
     J_pinv = np.linalg.pinv(J)
     # The posture task, projected on the null space of J so it never moves the tip
     P = np.eye(robot.n) - J_pinv @ J
-    return gain * J_pinv @ error + P @ (k0 * (q_posture - q))
+    return limit_speed(gain * J_pinv @ error + P @ (k0 * (q_posture - q)))
 
 
 def servo(robot: rtb.Robot, cell: Cell, q: np.ndarray, target: sm.SE3, q_posture: np.ndarray, dt: float,
@@ -64,7 +77,7 @@ def servo(robot: rtb.Robot, cell: Cell, q: np.ndarray, target: sm.SE3, q_posture
 
 def joint_velocity(q: np.ndarray, q_goal: np.ndarray, gain: float = K_JOINT) -> np.ndarray:
     """Joint velocity [rad/s] of a move in joint space: proportional to what is left to the goal."""
-    return gain * (q_goal - q)
+    return limit_speed(gain * (q_goal - q))
 
 
 def joint_move(q: np.ndarray, q_goal: np.ndarray, dt: float, limits: np.ndarray, tol: float = 1e-3) -> np.ndarray:

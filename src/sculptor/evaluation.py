@@ -60,6 +60,16 @@ def hitbox_contacts(robot: rtb.Robot, cell: Cell, log: Log, schedule: Schedule) 
     return contacts
 
 
+def table_contacts(robot: rtb.Robot, cell: Cell, log: Log, schedule: Schedule) -> int:
+    """Steps of the whole carving at which a hitbox of the arm or of the tool held is inside the table."""
+    hitboxes = {CHISEL.cut: Hitboxes(robot, cell, CHISEL), ROUGH.cut: Hitboxes(robot, cell, ROUGH)}
+    contacts = 0
+    for step in range(len(log.t)):
+        if hitboxes[schedule.cut[step]].touches_table(log.q[step]):
+            contacts += 1
+    return contacts
+
+
 @dataclass(frozen=True)
 class Contact:
     """One hitbox sphere inside one cube at one step."""

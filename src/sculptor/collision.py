@@ -1,4 +1,4 @@
-"""Hitboxes of the arm and the chisel, and how they meet the cubes of the block.
+"""Hitboxes of the arm and the chisel, and how they meet the cubes of the block and the table.
 
 Every hitbox is a sphere and none of them is drawn in Swift.
 A sphere touches a cube when the point of the cube closest to its center is nearer than its radius.
@@ -9,7 +9,7 @@ import roboticstoolbox as rtb
 import spatialgeometry as sg
 import spatialmath as sm
 
-from sculptor.cell import CHISEL, Cell, Tool
+from sculptor.cell import CHISEL, TABLE_RADIUS, Cell, Tool
 from sculptor.model import Voxels
 
 # Hitboxes are this much bigger than the shapes Swift draws [m],
@@ -123,6 +123,11 @@ class Hitboxes:
                 present[cubes] = True  # the tool never removes them, so they stay in the way of the next targets
         return blocked
 
+    def touches_table(self, q: np.ndarray) -> bool:
+        """Whether a hitbox is inside the table, for joints q."""
+        centers, radii = self.world(q)
+        return bool((table_gap(centers, radii, self._cell) < 0).any())
+
     def touches(self, q: np.ndarray, phi: float, voxels: Voxels, present: np.ndarray) -> bool:
         """Whether a hitbox touches one of the cubes still there (a mask over all cubes), with the table at phi."""
         centers, radii = self.world(q)
@@ -142,6 +147,19 @@ def touched(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: flo
         distance = np.linalg.norm(closest - center, axis=1)       # (N,)
         hit |= distance < radius
     return hit
+
+
+def table_gap(centers: np.ndarray, radii: np.ndarray, cell: Cell) -> np.ndarray:
+    """Gap [m] between each sphere, centers in the world, and the table: a cylinder from the floor to the
+    table top. Negative means the sphere is inside the table."""
+    x, y, top = cell.table_top.t
+    # How far each center is outside the side of the table, and outside its top or the floor
+    radial = np.hypot(centers[:, 0] - x, centers[:, 1] - y) - TABLE_RADIUS
+    vertical = np.abs(centers[:, 2] - top / 2) - top / 2
+    # Outside the cylinder: the distance to its nearest point. Inside: minus the distance to its nearest face
+    outside = np.hypot(np.maximum(radial, 0.0), np.maximum(vertical, 0.0))
+    inside = np.minimum(np.maximum(radial, vertical), 0.0)
+    return outside + inside - radii
 
 
 def sphere_cube_clearance(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: float) -> np.ndarray:

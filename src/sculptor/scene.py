@@ -19,7 +19,7 @@ from IPython.display import HTML
 from PIL import Image
 
 from sculptor.carving import Log
-from sculptor.cell import CHISEL_LENGTH, CHISEL_RADIUS, ROUGH, TIP_LENGTH, TIP_WIDTH, Cell
+from sculptor.cell import CHISEL_LENGTH, CHISEL_RADIUS, ROUGH, TABLE_RADIUS, TIP_LENGTH, TIP_WIDTH, Cell
 from sculptor.model import Voxels
 
 # Kept before fix_mesh_paths replaces it, so calling the fix twice does no harm
@@ -50,9 +50,6 @@ WOOD: list[float] = [0.40, 0.30, 0.20, 1.0]
 STEEL: list[float] = [0.30, 0.30, 0.30, 1.0]
 POLISHED_STEEL: list[float] = [0.55, 0.55, 0.58, 1.0]
 ROUGH_TOOL: list[float] = [0.76, 0.49, 0.0, 1.0]   # #c27c00, the rough tool in the figures of notebook 08
-
-# Only used for drawing [m]; the sizes of the chisel are in cell.py
-TABLE_RADIUS: float = 0.22
 
 # Swift has no cones, so the tip of the chisel is a mesh made once with trimesh
 TIP_MESH: Path = Path(__file__).resolve().parents[2] / "models" / "chisel_tip.stl"

@@ -9,6 +9,8 @@ from sculptor.model import CUBE_SIZE
 
 # Center of the table top in the world (robot base) frame, away from the hand at qr
 TABLE_TOP = sm.SE3(0.75, 0.0, 0.2)
+# The table is a cylinder from the floor to the table top, this wide [m]
+TABLE_RADIUS: float = 0.22
 
 # The chisel is held along the z axis of the end-effector, so its tip is a fixed offset
 CHISEL_LENGTH: float = 0.15
