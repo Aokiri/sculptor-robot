@@ -102,11 +102,12 @@ Each choice was measured in a notebook before fixing it in `src/sculptor/`.
 | Statue 0.42 m tall | The arm reaches every point up to 0.54 m; 0.42 m has 1815 cubes against 4275 | 03 |
 | Top layer first, side by side, closest cubes first | 35 of 1607 marble cubes blocked, against 1567 in the reverse order | 03 |
 | Axis of the chisel in the task, posture task toward the IK pose | The chisel stays within 0.21 degrees of its direction, against 2.58 with the position only; the joints end within 0.01 rad of the IK pose, against 0.22 without the posture task | 04 |
-| Cuts only between neighbours, backing out 0.09 m otherwise | 58 of 1571 cuts cross the statue when every move is a cut, none with the rule; backing out 0.03 m removes 4 statue cubes, 0.09 m none | 04 |
+| Cuts only between neighbours, backing out 0.09 m otherwise | 58 of 1571 cuts cross the statue when every move is a cut, none with the rule; backing out 0.03 m removes 4 statue cubes and enters the table at 23 steps, 0.09 m neither | 04 |
+| Joint speeds scaled down to the limits of the Panda; a joint-space move that would cross the table folds at the ready pose instead | No joint over its speed limit and no hitbox inside the table in the carving of the pawn, which takes 62.73 min | 04, 05 |
 | PID on the table, $k_p = 40$, $k_d = 20$, $k_i = 40$ | With a constant disturbance the PD stops 2.86 degrees past the goal; the PID stops on it from 5.4 s, the least past the goal of the gains that stop | 05 |
 | The table follows a motion profile of 3 s, with the PID | The PID on the profile goes 2.71 degrees past the goal, against 25.40 on a step, with a largest torque of 4.74 N m against 65.97; the profile alone, without the PID, ends 2240.25 degrees past the goal | 05 |
 
-**Limitations.** In the minimum the 35 blocked marble cubes stay in the block (03, 07), and a hitbox touches marble at 29 steps, all in one move on side 0 where the 9 cm retreat leaves the chisel inside the marble; a real hand and chisel would graze the block there (04, 09). The extensions of notebook 08 remove both. The disturbance on the table, 2 N m, is an assumed value, and after each turn the cuts use the exact angle of the side, while the table stops within 1 mm at the corner of the block (05). With 0.005 rad of noise on the joints even the closed loop removes 14.6 statue cubes on average (06).
+**Limitations.** In the minimum the 35 blocked marble cubes stay in the block (03, 07), and a hitbox touches marble at 15 steps, four short episodes of the chisel on side 0; a real chisel would graze the block there (04, 09). The extensions of notebook 08 remove both, and leave 1 step with a hitbox inside the table (08). The disturbance on the table, 2 N m, is an assumed value, and after each turn the cuts use the exact angle of the side, while the table stops within 1 mm at the corner of the block (05). With 0.005 rad of noise on the joints even the closed loop removes 15.6 statue cubes on average (06).
 
 ## Extensions
 
@@ -114,10 +115,10 @@ The first three are options of `make_plan` and `make_schedule`; with one plan an
 
 | Extension | What it does | Against the minimum | Owner |
 |-----------|--------------|---------------------|-------|
-| Toolbox and rough tool | A tool 5 cm wide removes groups of 2 x 2 x 2 marble cubes, cut short at the edges of the block, before the chisel; the arm changes tools at the toolbox | 28.46 min instead of 62.43, the same 35 marble cubes left | Alan |
-| Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 33.47 min | Alan |
-| Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block on its way | 0 hitbox contacts, against 29 in the minimum and 59 with the rough tool; 33.55 min in all | Alan |
-| Contact trace | Every sphere-cube overlap of the minimum, during the table turns and the joint-space moves (`contact_trace`) | 0 contacts in the 59 turns; the 29 contact steps are one move on side 0 | Giorgio |
+| Toolbox and rough tool | A tool 5 cm wide removes groups of 2 x 2 x 2 marble cubes, cut short at the edges of the block, before the chisel; the arm changes tools at the toolbox | 28.61 min instead of 62.73, the same 35 marble cubes left | Alan |
+| Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 33.63 min | Alan |
+| Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block or the table on its way | 0 hitbox contacts, against 15 in the minimum and 55 with the rough tool, and 1 step with a hitbox inside the table, against 19; 33.73 min in all | Alan |
+| Contact trace | Every sphere-cube overlap of the minimum, during the table turns and the joint-space moves (`contact_trace`) | 0 contacts in the 59 turns; the 15 contact steps are four episodes of the chisel on side 0 | Giorgio |
 | PID terms | An animation of the P, I and D torques on a 90-degree step | The integral still pushes at the goal and the table peaks at 115.40 degrees | Giorgio |
 | Radial order | Each side starts with the cubes farthest from the axis instead of the closest to the robot | The same 35 blocked cubes, and an IK pose path of 710.88 rad against 365.50 | Giorgio |
 
@@ -140,13 +141,13 @@ Modules in `src/sculptor/`:
 | Module | Content |
 |--------|---------|
 | `scene.py` | Drawing the table, the block, the chisel and the 3D model in Swift, replaying a saved run (`replay`), recording scenes as GIFs, and `fix_mesh_paths` so Swift loads meshes on Windows |
-| `cell.py` | Frames of the cell (table, block, chisel tip), the tilt and the sizes of the chisel, the tools (`Tool`, `CHISEL`, `ROUGH`), the angles of the sides and `wrap_angle` |
+| `cell.py` | Frames of the cell (table and its radius, block, chisel tip), the tilt and the sizes of the chisel, the tools (`Tool`, `CHISEL`, `ROUGH`), the angles of the sides and `wrap_angle` |
 | `model.py` | The block as voxels, the voxelization of a 3D model (`voxelize`), the cube size and the height of the statue |
-| `collision.py` | Sphere hitboxes of the last links, the hand and the tool, the targets they block, which cubes the point of a tool removes (`cubes_at`), and the gap between a sphere and a cube (`sphere_cube_clearance`) |
-| `controller.py` | Resolved-rate control of the chisel tip with the posture task, and the moves in joint space; the joints stop at their limits |
+| `collision.py` | Sphere hitboxes of the last links, the hand and the tool, the targets they block, which cubes the point of a tool removes (`cubes_at`), the gap between a sphere and a cube (`sphere_cube_clearance`), and between a sphere and the table (`table_gap`) |
+| `controller.py` | Resolved-rate control of the chisel tip with the posture task, and the moves in joint space; the joints stop at their limits and every command is scaled down to their speed limits (`limit_speed`) |
 | `table.py` | The turning table (an inertia with a constant disturbance), its motion profile, the PID on its angle with its gains, and a whole turn (`turn`) |
-| `carving.py` | The plan of one tool (`make_plan`: targets in the carving order, table angles, IK poses, blocked targets, and the finishing pass), the schedule of moves over one or more plans with the tool changes and the adaptive retreat (`make_schedule`), a run with or without feedback and noise (`run`) and its saved steps (`Log`) |
-| `evaluation.py` | What a run did: cubes removed, arrival error of the tip, hitbox contacts, and every sphere-cube overlap (`contact_trace`) |
+| `carving.py` | The plan of one tool (`make_plan`: targets in the carving order, table angles, IK poses, blocked targets, and the finishing pass), the schedule of moves over one or more plans with the tool changes, the way around the table and the adaptive retreat (`make_schedule`), a run with or without feedback and noise (`run`) and its saved steps (`Log`) |
+| `evaluation.py` | What a run did: cubes removed, arrival error of the tip, hitbox contacts with the block and the table (`table_contacts`), and every sphere-cube overlap (`contact_trace`) |
 
 ## How to reproduce
 
