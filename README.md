@@ -6,7 +6,7 @@
 
 A Panda arm carves a statue out of a marble block that sits on a rotating table. Everything is simulated, with Python and the Robotics Toolbox for the control and Swift for the 3D view.
 
-Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: the frames of the cell, the voxelization of a 3D model, the reach and collision checks, the controller of the arm, the table following a motion profile with a PID, the full carving of the pawn saved as a log, the comparison of open and closed loop with noise on the joints, and the replay with the model on top. On top of it, notebook 08 adds a rough tool, a finishing pass with other orientations of the chisel and an adaptive retreat, which carve the whole block without touching the pawn, and notebook 09 locates the hitbox contacts of the minimum, animates the terms of the table PID and compares two carving orders (see Extensions below).
+Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: the frames of the cell, the voxelization of a 3D model, the reach and collision checks, the controller of the arm, the table following a motion profile with a PID, the full carving of the pawn saved as a log, the comparison of open and closed loop with noise on the joints, and the replay with the model on top. On top of it, notebook 08 adds a rough tool, a finishing pass with other orientations of the chisel and an adaptive retreat, which carve the whole block without touching the pawn, and notebook 09 locates the hitbox contacts of the minimum, animates the terms of the table PID and compares two carving orders, and notebook 10 measures how close the arm gets to a singular pose (see Extensions below).
 
 <table>
   <tr>
@@ -111,7 +111,7 @@ Each choice was measured in a notebook before fixing it in `src/sculptor/`.
 
 ## Extensions
 
-The first three are options of `make_plan` and `make_schedule`; with one plan and one retreat the carving is the minimum. Notebook 08 compares each one with the minimum, without noise. The other three, in notebook 09, look closer at the minimum.
+The first three are options of `make_plan` and `make_schedule`; with one plan and one retreat the carving is the minimum. Notebook 08 compares each one with the minimum, without noise. The other four, in notebooks 09 and 10, look closer at the minimum.
 
 | Extension | What it does | Against the minimum | Owner |
 |-----------|--------------|---------------------|-------|
@@ -121,6 +121,7 @@ The first three are options of `make_plan` and `make_schedule`; with one plan an
 | Contact trace | Every sphere-cube overlap of the minimum, during the table turns and the joint-space moves (`contact_trace`) | 0 contacts in the 59 turns; the 15 contact steps are four episodes of the chisel on side 0 | Giorgio |
 | PID terms | An animation of the P, I and D torques on a 90-degree step | The integral still pushes at the goal and the table peaks at 115.40 degrees | Giorgio |
 | Radial order | Each side starts with the cubes farthest from the axis instead of the closest to the robot | The same 35 blocked cubes, and an IK pose path of 710.88 rad against 365.50 | Giorgio |
+| Distance to singularities | The smallest singular value of the Jacobian of the tip along the carving and at the poses of the finishing pass, against the singular pose qz and the ready pose qr | At least 0.0427 while the controller moves the tip, 0.21 of qr; the finishing pass at least 0.46 of qr | Emmanuel |
 
 ## Folders
 
@@ -189,6 +190,7 @@ On Windows, Swift cannot load meshes out of the box. The notebooks fix this in t
 | `07_replay` | Shows the cubes removed and left, compares them with the model, and plays the carving back in Swift | about 1.5 min |
 | `08_extension_toolbox` | Extension: the rough tool, the finishing pass and the adaptive retreat, each against the minimum | about 8 min |
 | `09_extension_contacts` | Extension: where the hitbox contacts of the minimum are, the terms of the table PID and the radial carving order | about 3 min |
+| `10_extension_singularities` | Extension: how close the arm gets to a singular pose during the carving and in the finishing pass | about 2 min |
 
 The timings in `00_swift_prototype` depend on the machine and the browser; they were measured on an Intel Core i7-14700HX with 16 GB of RAM, Windows 11 and Firefox.
 
