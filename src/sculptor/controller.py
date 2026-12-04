@@ -15,7 +15,8 @@ K0: float = 2.0
 TOLERANCE: float = 0.001
 
 # Gain of the joint-space moves between sides: the joints cover 0.1 of what is left at every 0.05 s
-# step. These moves cross empty space, so a plain proportional move is enough
+# step, or less when a joint would go past its speed limit (limit_speed). These moves cross empty
+# space, so a plain proportional move is enough
 K_JOINT: float = 2.0
 
 # The arm backs out this far along the chisel axis before it moves elsewhere [m] (notebook 04)

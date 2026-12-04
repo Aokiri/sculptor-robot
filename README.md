@@ -83,7 +83,7 @@ $\mathbf{T}^W_T$ is the pose of the table top in the world and $\mathbf{T}_z(\va
 
 $$\dot{\mathbf{q}}_0 = k_0 (\mathbf{q}_{IK} - \mathbf{q}), \qquad \dot{\mathbf{q}} = \lambda \mathbf{J}^+ \mathbf{e} + (\mathbf{I} - \mathbf{J}^+\mathbf{J})\, \dot{\mathbf{q}}_0$$
 
-The arm only cuts from a cube to its neighbour; for any other move it backs out of the block, moves in joint space and comes back in.
+The arm only cuts from a cube to its neighbour; for any other move it backs out of the block, moves in joint space and comes back in. When that move would take the arm through the table, it folds at the ready pose, turns its base and unfolds instead. Every joint velocity, of the controller or of a joint-space move, is scaled down to the speed limits of the Panda.
 
 **5. Remove and save.** A cube is removed the first time the point of the chisel is inside it, also a statue cube, and every step is saved (joints, table angle, target, removed cubes).
 
