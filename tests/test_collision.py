@@ -70,17 +70,16 @@ def test_each_sphere_sits_in_the_frame_of_its_own_link():
         first += len(centers)
 
 
-def test_table_gap_on_the_top_inside_at_the_side_and_outside():
+def test_in_table_on_the_top_inside_at_the_side_and_outside():
     from sculptor.cell import TABLE_RADIUS, Cell
-    from sculptor.collision import table_gap
+    from sculptor.collision import in_table
 
     cell = Cell()
     x, y, top = cell.table_top.t
     r = 0.01
-    centers = np.array([[x, y, top + r],                        # resting on the top
+    centers = np.array([[x, y, top + r / 2],                    # half into the top
                         [x, y, top - 0.02],                     # inside, 2 cm under the top
-                        [x + TABLE_RADIUS + r, y, top / 2],     # touching the side
+                        [x + TABLE_RADIUS + r / 2, y, top / 2],  # half into the side
+                        [x, y, top + 2 * r],                    # above the top, apart from it
                         [x + TABLE_RADIUS + 0.05, y, top + 0.05]])  # past the edge, above the top
-    gap = table_gap(centers, np.full(4, r), cell)
-    np.testing.assert_allclose(gap[:3], [0.0, -0.02 - r, 0.0], atol=1e-12)
-    assert gap[3] > 0
+    np.testing.assert_array_equal(in_table(centers, np.full(5, r), cell), [True, True, True, False, False])

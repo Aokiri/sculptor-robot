@@ -36,47 +36,48 @@ RETREATS: tuple[float, ...] = (RETRACT, 0.12, 0.15, 0.20)
 
 def chisel_targets(voxels: Voxels, removed: np.ndarray) -> list[np.ndarray]:
     """One target per marble cube that is still in the block."""
-    targets = []
-    for cube in range(len(voxels.centers)):
-        if not voxels.is_statue[cube] and not removed[cube]:
-            targets.append(np.array([cube]))
-    return targets
+    marble_left = np.flatnonzero(~voxels.is_statue & ~removed)
+    return [np.array([cube]) for cube in marble_left]
+
+
+def lay_groups(voxels: Voxels, shift: np.ndarray) -> tuple[list[np.ndarray], np.ndarray]:
+    """Groups of 2 x 2 x 2 cubes without statue, starting `shift` cubes (0 or 1 per axis) from the corner
+    of the block, and the point of the tool for each group (K, 3): the center of the whole group."""
+    corner = voxels.centers.min(axis=0)
+    # Position of every cube on the grid of the block, counted in cubes from the corner
+    grid = np.round((voxels.centers - corner) / voxels.size).astype(int)
+    # Cubes that fall in the same group share the same (x // 2, y // 2, z // 2)
+    groups: dict[tuple[int, int, int], list[int]] = {}
+    for cube, (x, y, z) in enumerate(grid - shift):
+        groups.setdefault((x // 2, y // 2, z // 2), []).append(cube)
+    kept, points = [], []
+    for key, cubes in groups.items():
+        # Grid position of the first cube of the whole group, which can be outside the block
+        first = 2 * np.array(key) + shift
+        if first[2] < 0:
+            continue  # the group would reach under the block, into the table
+        if voxels.is_statue[cubes].any():
+            continue
+        kept.append(np.array(cubes))
+        points.append(corner + (first + 0.5) * voxels.size)
+    return kept, np.array(points)
 
 
 def rough_targets(voxels: Voxels) -> tuple[list[np.ndarray], np.ndarray]:
-    """Groups of 2 x 2 x 2 cubes without statue, laid on the block to cover as much marble as possible,
-    and the point of the tool for each group (K, 3), the center of the group in the block frame.
+    """The groups of the rough tool and the point of the tool for each (lay_groups), laid on the block to
+    cover as much marble as possible.
 
     Along each axis the groups can start on the first or on the second cube of the block; of the 8 ways
     to lay them, we keep the one that covers the most cubes. At the sides and the top of the block a group
     can be cut short, and the tool still goes to the center of the whole group, partly outside the block.
     Otherwise the outer layer left out of the groups would stay in the way of the tool.
     """
-    corner = voxels.centers.min(axis=0)
-    # Position of every cube on the grid of the block, counted in cubes from the corner
-    grid = np.round((voxels.centers - corner) / voxels.size).astype(int)
-    best: list[np.ndarray] = []
-    best_points = np.empty((0, 3))
-    best_covered = 0
-    for start in itertools.product([0, 1], repeat=3):
-        shift = np.array(start)
-        # Cubes that fall in the same group share the same (x // 2, y // 2, z // 2)
-        groups: dict[tuple[int, int, int], list[int]] = {}
-        for cube, (x, y, z) in enumerate(grid - shift):
-            groups.setdefault((x // 2, y // 2, z // 2), []).append(cube)
-        kept, points, covered = [], [], 0
-        for key, cubes in groups.items():
-            # Grid position of the first cube of the whole group, which can be outside the block
-            first = 2 * np.array(key) + shift
-            if first[2] < 0:
-                continue  # the group would reach under the block, into the table
-            if voxels.is_statue[cubes].any():
-                continue
-            kept.append(np.array(cubes))
-            points.append(corner + (first + 0.5) * voxels.size)
-            covered += len(cubes)
+    best, best_points, best_covered = [], np.empty((0, 3)), 0
+    for shift in itertools.product([0, 1], repeat=3):
+        groups, points = lay_groups(voxels, np.array(shift))
+        covered = sum(len(cubes) for cubes in groups)
         if covered > best_covered:
-            best, best_points, best_covered = kept, np.array(points), covered
+            best, best_points, best_covered = groups, points, covered
     return best, best_points
 
 
@@ -102,8 +103,9 @@ def carving_order(points: np.ndarray) -> np.ndarray:
     angle = side * 2 * np.pi / N_SIDES
     # How far each point sticks out toward the robot once its side faces it
     out = points[:, 0] * np.cos(angle) + points[:, 1] * np.sin(angle)
-    # lexsort sorts by the last key first: height (top first), then side, then closest to the robot
-    return np.lexsort((-out, side, -points[:, 2]))
+    # Sorted by height (top first), then by side, then by how far it sticks out toward the robot (most first)
+    keys = [(-points[k, 2], side[k], -out[k]) for k in range(len(points))]
+    return np.array(sorted(range(len(points)), key=lambda k: keys[k]))
 
 
 def solve_poses(robot: rtb.Robot, cell: Cell, points: np.ndarray, phi: np.ndarray, seed: int = 0) -> np.ndarray:
@@ -154,10 +156,9 @@ def search_orientation(robot: rtb.Robot, cell: Cell, hitboxes: Hitboxes, voxels:
     and a pose more than max_swing away from it does not count. None if no orientation works.
     """
     candidates = []
-    for tilt in SEARCH_TILTS:
-        for yaw in SEARCH_YAWS:
-            distance = abs(tilt - last[0]) + abs(yaw - last[1])
-            candidates.append((distance, tilt, yaw))
+    for tilt, yaw in itertools.product(SEARCH_TILTS, SEARCH_YAWS):
+        distance = abs(tilt - last[0]) + abs(yaw - last[1])
+        candidates.append((distance, tilt, yaw))
     candidates.sort(key=lambda candidate: candidate[0])
 
     p_W = cell.block_to_world(point, phi)[0]
@@ -201,37 +202,53 @@ def make_plan(robot: rtb.Robot, cell: Cell, voxels: Voxels, tool: Tool = CHISEL,
     points = points[order]
     phi = cell.side_angle(side_of(points))
     q_ik = solve_poses(robot, cell, points, phi, seed)
-    tilt = np.full(len(points), APPROACH_TILT)
-    yaw = np.zeros(len(points))
 
     # Go over the targets in order, as the carving will, with the cubes still there at each one
     hitboxes = Hitboxes(robot, cell, tool)
+    if finish:
+        tilt, yaw, q_ik, blocked = finishing_pass(robot, cell, hitboxes, voxels, targets, points, phi, q_ik, removed)
+    else:
+        tilt = np.full(len(points), APPROACH_TILT)
+        yaw = np.zeros(len(points))
+        blocked = hitboxes.blocked(voxels, targets, phi, q_ik, removed)
+    keep = [k for k in range(len(targets)) if k not in blocked]
+
+    return Plan(tool, [targets[k] for k in keep], points[keep], phi[keep], q_ik[keep], tilt[keep], yaw[keep],
+                [targets[k] for k in blocked])
+
+
+def finishing_pass(robot: rtb.Robot, cell: Cell, hitboxes: Hitboxes, voxels: Voxels, targets: list[np.ndarray],
+                   points: np.ndarray, phi: np.ndarray, q_ik: np.ndarray,
+                   removed: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray, list[int]]:
+    """The orientation of the tool and the IK pose of every target, in order, for the finishing pass.
+
+    Each target gets the first orientation that reaches it without touching a cube still there
+    (search_orientation). The first target may take any configuration of the arm, and the next ones
+    stay close to the pose of the previous target, so the whole pass keeps that configuration.
+    Returns the tilt, the yaw and the IK pose of each target, and the positions of the targets that
+    no orientation reaches.
+    """
+    tilt = np.full(len(points), APPROACH_TILT)
+    yaw = np.zeros(len(points))
+    q_ik = q_ik.copy()
     present = ~removed
-    keep, blocked = [], []
+    blocked = []
     previous, last = None, (APPROACH_TILT, 0.0)
     for k, cubes in enumerate(targets):
         # The target goes first, since the point of the tool is meant to be inside it
         present[cubes] = False
-        if finish:
-            if previous is None:
-                found = search_orientation(robot, cell, hitboxes, voxels, present, points[k], phi[k],
-                                           q_ik[k], np.inf, last)
-            else:
-                found = search_orientation(robot, cell, hitboxes, voxels, present, points[k], phi[k],
-                                           previous, MAX_SWING, last)
-            if found is not None:
-                tilt[k], yaw[k], q_ik[k] = found
-                previous, last = q_ik[k], (tilt[k], yaw[k])
-                keep.append(k)
-                continue
-        elif not hitboxes.touches(q_ik[k], phi[k], voxels, present):
-            keep.append(k)
+        if previous is None:
+            q_start, max_swing = q_ik[k], np.inf
+        else:
+            q_start, max_swing = previous, MAX_SWING
+        found = search_orientation(robot, cell, hitboxes, voxels, present, points[k], phi[k], q_start, max_swing, last)
+        if found is None:
+            blocked.append(k)
+            present[cubes] = True  # the tool never removes them, so they stay in the way of the next targets
             continue
-        blocked.append(k)
-        present[cubes] = True  # the tool never removes them, so they stay in the way of the next targets
-
-    return Plan(tool, [targets[k] for k in keep], points[keep], phi[keep], q_ik[keep], tilt[keep], yaw[keep],
-                [targets[k] for k in blocked])
+        tilt[k], yaw[k], q_ik[k] = found
+        previous, last = q_ik[k], (tilt[k], yaw[k])
+    return tilt, yaw, q_ik, blocked
 
 
 def is_cut(points: np.ndarray, size: float, cut: int) -> np.ndarray:
@@ -274,9 +291,8 @@ class Schedule:
     cut: np.ndarray          # (T,) cubes per side that the tool held at each step removes (Tool.cut)
 
 
-def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan],
-                  retreats: tuple[float, ...] = (RETRACT,)) -> Schedule:
-    """Go over the plans, one per tool and in this order, and keep when each move starts and ends.
+class Scheduler:
+    """Goes over the plans, one per tool and in this order, and keeps when each move starts and ends.
 
     Between neighbours the tip cuts its way with resolved-rate control. Otherwise it backs out
     along the tool, the table turns if the side changes, the arm moves in joint space to the same
@@ -288,161 +304,197 @@ def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan
     it takes the shortest whose way out and transfer (or way to the toolbox) touch neither a cube
     still in the block nor the table.
     """
-    # All the targets of all the plans in one list, with the plan each one comes from
-    points = np.concatenate([plan.points for plan in plans])
-    angles = np.concatenate([plan.phi for plan in plans])
-    q_ik = np.concatenate([plan.q_ik for plan in plans])
-    tilts = np.concatenate([plan.tilt for plan in plans])
-    yaws = np.concatenate([plan.yaw for plan in plans])
-    plan_of = []
-    for i, plan in enumerate(plans):
-        plan_of.extend([i] * len(plan.points))
-    # Which moves are cuts, plan by plan
-    cut = []
-    for i, plan in enumerate(plans):
-        cut.extend(is_cut(plan.points, voxels.size, plan.tool.cut))
-        if i < len(plans) - 1:
-            cut.append(False)  # from the last target of a plan to the first of the next, the tool changes
-    # The tool changes its orientation only out of the block: turning while it cuts can drive a joint
-    # to its limit, so two neighbours with different orientations are not a cut
-    for k in range(1, len(points)):
-        if tilts[k] != tilts[k - 1] or yaws[k] != yaws[k - 1]:
-            cut[k - 1] = False
-    no_goal = np.full(3, np.nan)
 
-    # For the adaptive retreat: the cubes of every target in order, and the hitboxes of each tool
-    all_targets = [cubes for plan in plans for cubes in plan.targets]
-    hitboxes = [Hitboxes(robot, cell, plan.tool) for plan in plans]
+    def __init__(self, robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan],
+                 retreats: tuple[float, ...] = (RETRACT,)) -> None:
+        self._robot = robot
+        self._cell = cell
+        self._voxels = voxels
+        self._plans = plans
+        self._retreats = retreats
+        # All the targets of all the plans in one list, with the plan each one comes from
+        self._points = np.concatenate([plan.points for plan in plans])
+        self._angles = np.concatenate([plan.phi for plan in plans])
+        self._q_ik = np.concatenate([plan.q_ik for plan in plans])
+        self._tilts = np.concatenate([plan.tilt for plan in plans])
+        self._yaws = np.concatenate([plan.yaw for plan in plans])
+        self._plan_of = []
+        for i, plan in enumerate(plans):
+            self._plan_of.extend([i] * len(plan.points))
+        self._is_cut = self._cuts()
+        # For the adaptive retreat: the cubes of every target in order, and the hitboxes of each tool
+        self._all_targets = [cubes for plan in plans for cubes in plan.targets]
+        self._hitboxes = [Hitboxes(robot, cell, plan.tool) for plan in plans]
+        # What the schedule keeps, step by step
+        self._moves: list[Move] = []
+        self._phi = [self._angles[0]]
+        self._goal = [self._points[0]]
+        self._tool_cut = [plans[0].tool.cut]
+        self._arrivals: list[int] = []
 
-    def touches(path: np.ndarray, k: int, tool_plan: int, angle: float) -> bool:
-        # Whether a hitbox touches a cube along the path, with the cubes still there when the tool
-        # goes to target k: the statue and every target from k on
-        present = voxels.is_statue.copy()
-        for cubes in all_targets[k:]:
-            present[cubes] = True
-        for q_step in path:
-            if hitboxes[tool_plan].touches(q_step, angle, voxels, present):
-                return True
-        return False
+    def make(self) -> Schedule:
+        """The schedule of the whole carving."""
+        q = self._q_ik[0]
+        for k in range(1, len(self._points)):
+            if self._is_cut[k - 1]:
+                q = self._go_in(k, q)
+            else:
+                q = self._reposition(k, q)
+            self._arrivals.append(len(self._phi) - 1)
+        # A turn ends with the table within PHI_TOLERANCE of the new side (1 mm at the corner of the
+        # block). The cuts then use the exact angle of the side, as if the PID held the table there.
+        return Schedule(q0=self._q_ik[0], moves=self._moves, phi=np.array(self._phi), goal=np.array(self._goal),
+                        arrivals=np.array(self._arrivals), cut=np.array(self._tool_cut))
 
-    def through_table(path: np.ndarray, tool_plan: int) -> bool:
-        for q_step in path:
-            if hitboxes[tool_plan].touches_table(q_step):
-                return True
-        return False
+    def _cuts(self) -> list[bool]:
+        """Which moves are cuts, plan by plan: the move from target k to target k + 1 is cut[k]."""
+        cut = []
+        for i, plan in enumerate(self._plans):
+            cut.extend(is_cut(plan.points, self._voxels.size, plan.tool.cut))
+            if i < len(self._plans) - 1:
+                cut.append(False)  # from the last target of a plan to the first of the next, the tool changes
+        # The tool changes its orientation only out of the block: turning while it cuts can drive a joint
+        # to its limit, so two neighbours with different orientations are not a cut
+        for k in range(1, len(self._points)):
+            if self._tilts[k] != self._tilts[k - 1] or self._yaws[k] != self._yaws[k - 1]:
+                cut[k - 1] = False
+        return cut
 
-    def transfer(q_from: np.ndarray, q_to: np.ndarray, tool_plan: int) -> list[tuple[np.ndarray, np.ndarray]]:
-        # The joint-space move between two targets, as (path, goal) pieces: straight in joint space, or,
-        # when that line goes through the table, folded at the toolbox pose with the base turned there
-        direct = joint_move(q_from, q_to, DT, robot.qlim)
-        if not through_table(direct, tool_plan):
-            return [(direct, q_to)]
+    def _reposition(self, k: int, q: np.ndarray) -> np.ndarray:
+        """From target k - 1 to target k when they are not neighbours: out, across and in again."""
+        back = self._retreat(k, q)
+        q = self._back_out(k - 1, back, q)
+        q_front = self._ik_pose(k, back)
+        if self._plan_of[k] != self._plan_of[k - 1]:
+            q = self._change_tool(k, q, q_front)
+        else:
+            # The table turns to the next side while the arm waits, then the arm goes in front of the target
+            self._wait(self._table_turn(k), k)
+            for path, goal_q in self._transfer(q, q_front, self._plan_of[k]):
+                q = self._add_move(path, goal_q, None, self._angles[k], k)
+        return self._go_in(k, q)
+
+    def _go_in(self, k: int, q: np.ndarray) -> np.ndarray:
+        """The tip to target k with the controller."""
+        path = servo(self._robot, self._cell, q, self._tip_goal(k), self._q_ik[k], DT)
+        return self._add_move(path, self._q_ik[k], self._tip_goal(k), self._angles[k], k)
+
+    def _back_out(self, k: int, back: float, q: np.ndarray) -> np.ndarray:
+        """The tip backs out of target k along the tool, by `back` metres, with the controller."""
+        q_back = self._ik_pose(k, back)
+        path = servo(self._robot, self._cell, q, self._tip_goal(k, back), q_back, DT)
+        return self._add_move(path, q_back, self._tip_goal(k, back), self._angles[k], k)
+
+    def _change_tool(self, k: int, q: np.ndarray, q_front: np.ndarray) -> np.ndarray:
+        """To the toolbox, wait while the tool is swapped (the table turns meanwhile if it has to), and
+        on to the front of target k, the first of the next plan."""
+        path = joint_move(q, TOOLBOX, DT, self._robot.qlim)
+        q = self._add_move(path, TOOLBOX, None, self._angles[k - 1], k - 1)
+        table = self._table_turn(k)
+        swap = round(TOOL_CHANGE_TIME / DT)
+        if len(table) < swap:
+            table = np.append(table, np.full(swap - len(table), self._angles[k]))
+        self._wait(table, k)
+        # Turn the base first, with the arm still folded and away from the block: the next plan may start
+        # in another configuration of the arm, and unfolding while the base turns would sweep the tool
+        # through the block
         turned = TOOLBOX.copy()
-        turned[0] = q_to[0]
-        fold = joint_move(q_from, TOOLBOX, DT, robot.qlim)
-        turn_base = joint_move(TOOLBOX, turned, DT, robot.qlim)
-        unfold = joint_move(turned, q_to, DT, robot.qlim)
-        return [(fold, TOOLBOX), (turn_base, turned), (unfold, q_to)]
+        turned[0] = q_front[0]
+        q = self._add_move(joint_move(q, turned, DT, self._robot.qlim), turned, None, self._angles[k], k)
+        return self._add_move(joint_move(q, q_front, DT, self._robot.qlim), q_front, None, self._angles[k], k)
 
-    def tip_goal(k: int, back: float = 0.0) -> sm.SE3:
-        p_W = cell.block_to_world(points[k], angles[k])[0]
-        return cell.tip_target(p_W, tilts[k], yaws[k]) * sm.SE3(0.0, 0.0, -back)
-
-    def ik_pose(k: int, back: float) -> np.ndarray:
-        # The IK pose of a point in front of the target, found next to the IK pose of the target
-        solution = robot.ikine_LM(tip_goal(k, back) * cell.tip.inv(), q0=q_ik[k], seed=0)
-        assert solution.success, f"no IK pose {back} m in front of target {k}"
-        return solution.q
-
-    q = q_ik[0]
-    moves: list[Move] = []
-    phi, goal, tool_cut, arrivals = [angles[0]], [points[0]], [plans[0].tool.cut], []
-
-    def add_move(path: np.ndarray, q_ref: np.ndarray, tip: sm.SE3 | None, angle: float, k: int) -> np.ndarray:
-        start = len(phi)
-        moves.append(Move(start, start + len(path), q_ref, tip))
-        phi.extend([angle] * len(path))
-        goal.extend([points[k]] * len(path))
-        tool_cut.extend([plans[plan_of[k]].tool.cut] * len(path))
-        return path[-1]
-
-    def wait(table: np.ndarray, k: int) -> None:
-        # Steps with the arm still: the table angle at each one, no goal, and the tool of target k
-        phi.extend(table)
-        goal.extend([no_goal] * len(table))
-        tool_cut.extend([plans[plan_of[k]].tool.cut] * len(table))
-
-    def retreat(k: int, q: np.ndarray) -> float:
-        # How far to back out from target k - 1 before going to target k
-        if len(retreats) == 1:
-            return retreats[0]
-        for back in retreats:
-            out = servo(robot, cell, q, tip_goal(k - 1, back), ik_pose(k - 1, back), DT)
-            if touches(out, k, plan_of[k - 1], angles[k - 1]) or through_table(out, plan_of[k - 1]):
+    def _retreat(self, k: int, q: np.ndarray) -> float:
+        """How far to back out from target k - 1 before going to target k."""
+        if len(self._retreats) == 1:
+            return self._retreats[0]
+        before, after = self._plan_of[k - 1], self._plan_of[k]
+        for back in self._retreats:
+            out = servo(self._robot, self._cell, q, self._tip_goal(k - 1, back), self._ik_pose(k - 1, back), DT)
+            if self._touches(out, k, before, self._angles[k - 1]) or self._through_table(out, before):
                 continue
-            if plan_of[k] == plan_of[k - 1]:
+            if after == before:
                 # The transfer to the next target
-                pieces = transfer(out[-1], ik_pose(k, back), plan_of[k])
+                pieces = self._transfer(out[-1], self._ik_pose(k, back), after)
                 across = np.concatenate([path for path, _ in pieces])
-                if touches(across, k, plan_of[k], angles[k]):
+                if self._touches(across, k, after, self._angles[k]):
                     continue
             else:
                 # Between plans the arm goes to the toolbox instead
-                to_box = joint_move(out[-1], TOOLBOX, DT, robot.qlim)
-                if touches(to_box, k, plan_of[k - 1], angles[k - 1]) or through_table(to_box, plan_of[k - 1]):
+                to_box = joint_move(out[-1], TOOLBOX, DT, self._robot.qlim)
+                if self._touches(to_box, k, before, self._angles[k - 1]) or self._through_table(to_box, before):
                     continue
             return back
-        return retreats[-1]  # none is clean: the longest
+        return self._retreats[-1]  # none is clean: the longest
 
-    def table_turn(k: int) -> np.ndarray:
-        # The angles of the table from the side of target k - 1 to the side of target k (none if it is the same)
-        if np.isclose(angles[k], angles[k - 1]):
+    def _transfer(self, q_from: np.ndarray, q_to: np.ndarray, tool_plan: int) -> list[tuple[np.ndarray, np.ndarray]]:
+        """The joint-space move between two targets, as (path, goal) pieces: straight in joint space, or,
+        when that line goes through the table, folded at the toolbox pose with the base turned there."""
+        direct = joint_move(q_from, q_to, DT, self._robot.qlim)
+        if not self._through_table(direct, tool_plan):
+            return [(direct, q_to)]
+        turned = TOOLBOX.copy()
+        turned[0] = q_to[0]
+        fold = joint_move(q_from, TOOLBOX, DT, self._robot.qlim)
+        turn_base = joint_move(TOOLBOX, turned, DT, self._robot.qlim)
+        unfold = joint_move(turned, q_to, DT, self._robot.qlim)
+        return [(fold, TOOLBOX), (turn_base, turned), (unfold, q_to)]
+
+    def _table_turn(self, k: int) -> np.ndarray:
+        """The angles of the table from the side of target k - 1 to the side of target k (none if it is the same)."""
+        if np.isclose(self._angles[k], self._angles[k - 1]):
             return np.empty(0)
-        start = angles[k - 1]
-        return turn(start, start + wrap_angle(angles[k] - start), DT)
+        start = self._angles[k - 1]
+        return turn(start, start + wrap_angle(self._angles[k] - start), DT)
 
-    for k in range(1, len(points)):
-        if cut[k - 1]:
-            q = add_move(servo(robot, cell, q, tip_goal(k), q_ik[k], DT), q_ik[k], tip_goal(k), angles[k], k)
-        else:
-            # Back out of the block, along the tool
-            back = retreat(k, q)
-            q_back = ik_pose(k - 1, back)
-            q = add_move(servo(robot, cell, q, tip_goal(k - 1, back), q_back, DT), q_back,
-                         tip_goal(k - 1, back), angles[k - 1], k - 1)
-            if plan_of[k] != plan_of[k - 1]:
-                # Change the tool: to the toolbox in joint space, then wait while the tool is swapped.
-                # The table turns to the next side in the meantime, if it has to
-                path = joint_move(q, TOOLBOX, DT, robot.qlim)
-                q = add_move(path, TOOLBOX, None, angles[k - 1], k - 1)
-                table = table_turn(k)
-                swap = round(TOOL_CHANGE_TIME / DT)
-                if len(table) < swap:
-                    table = np.append(table, np.full(swap - len(table), angles[k]))
-                wait(table, k)
-            else:
-                # The table turns to the next side while the arm waits
-                wait(table_turn(k), k)
-            # Joint-space move to the front of the next target, then in with the controller
-            q_front = ik_pose(k, back)
-            if plan_of[k] != plan_of[k - 1]:
-                # From the toolbox, turn the base first, with the arm still folded and away from the block:
-                # the next plan may start in another configuration of the arm, and unfolding while the base
-                # turns would sweep the tool through the block
-                turned = TOOLBOX.copy()
-                turned[0] = q_front[0]
-                q = add_move(joint_move(q, turned, DT, robot.qlim), turned, None, angles[k], k)
-                q = add_move(joint_move(q, q_front, DT, robot.qlim), q_front, None, angles[k], k)
-            else:
-                for path, goal_q in transfer(q, q_front, plan_of[k]):
-                    q = add_move(path, goal_q, None, angles[k], k)
-            q = add_move(servo(robot, cell, q, tip_goal(k), q_ik[k], DT), q_ik[k], tip_goal(k), angles[k], k)
-        arrivals.append(len(phi) - 1)
+    def _touches(self, path: np.ndarray, k: int, tool_plan: int, angle: float) -> bool:
+        """Whether a hitbox touches a cube along the path, with the cubes still there when the tool goes to
+        target k: the statue and every target from k on."""
+        present = self._voxels.is_statue.copy()
+        for cubes in self._all_targets[k:]:
+            present[cubes] = True
+        for q_step in path:
+            if self._hitboxes[tool_plan].touches(q_step, angle, self._voxels, present):
+                return True
+        return False
 
-    # A turn ends with the table within PHI_TOLERANCE of the new side (1 mm at the corner of the
-    # block). The cuts then use the exact angle of the side, as if the PID held the table there.
-    return Schedule(q0=q_ik[0], moves=moves, phi=np.array(phi), goal=np.array(goal), arrivals=np.array(arrivals),
-                    cut=np.array(tool_cut))
+    def _through_table(self, path: np.ndarray, tool_plan: int) -> bool:
+        """Whether a hitbox goes into the table along the path."""
+        for q_step in path:
+            if self._hitboxes[tool_plan].touches_table(q_step):
+                return True
+        return False
+
+    def _tip_goal(self, k: int, back: float = 0.0) -> sm.SE3:
+        """The pose of the tip at target k, or `back` metres before it along the tool."""
+        p_W = self._cell.block_to_world(self._points[k], self._angles[k])[0]
+        return self._cell.tip_target(p_W, self._tilts[k], self._yaws[k]) * sm.SE3(0.0, 0.0, -back)
+
+    def _ik_pose(self, k: int, back: float) -> np.ndarray:
+        """The IK pose of a point in front of target k, found next to the IK pose of the target."""
+        solution = self._robot.ikine_LM(self._tip_goal(k, back) * self._cell.tip.inv(), q0=self._q_ik[k], seed=0)
+        assert solution.success, f"no IK pose {back} m in front of target {k}"
+        return solution.q
+
+    def _add_move(self, path: np.ndarray, q_ref: np.ndarray, tip: sm.SE3 | None, angle: float, k: int) -> np.ndarray:
+        """Keep one move toward target k; returns where the arm ends."""
+        start = len(self._phi)
+        self._moves.append(Move(start, start + len(path), q_ref, tip))
+        self._phi.extend([angle] * len(path))
+        self._goal.extend([self._points[k]] * len(path))
+        self._tool_cut.extend([self._plans[self._plan_of[k]].tool.cut] * len(path))
+        return path[-1]
+
+    def _wait(self, table: np.ndarray, k: int) -> None:
+        """Steps with the arm still: the table angle at each one, no goal, and the tool of target k."""
+        self._phi.extend(table)
+        self._goal.extend([np.full(3, np.nan)] * len(table))
+        self._tool_cut.extend([self._plans[self._plan_of[k]].tool.cut] * len(table))
+
+
+def make_schedule(robot: rtb.Robot, cell: Cell, voxels: Voxels, plans: list[Plan],
+                  retreats: tuple[float, ...] = (RETRACT,)) -> Schedule:
+    """The schedule of a carving with these plans and retreats (see Scheduler)."""
+    return Scheduler(robot, cell, voxels, plans, retreats).make()
 
 
 # A run: the arm follows the schedule, with or without feedback and noise
@@ -514,9 +566,9 @@ def removals(robot: rtb.Robot, cell: Cell, voxels: Voxels, q: np.ndarray, phi: n
         tip_W = robot.fkine(q[step], tool=cell.tip).t
         tip_B = cell.world_to_block(tip_W, phi[step])[0]
         cubes = cubes_at(tip_B, voxels.centers, voxels.size, cut[step])
-        for cube in cubes:
-            if removed_at[cube] < 0:  # only the first time
-                removed_at[cube] = step
+        # Only the first time the tool reaches a cube counts
+        new = cubes[removed_at[cubes] < 0]
+        removed_at[new] = step
     return removed_at
 
 

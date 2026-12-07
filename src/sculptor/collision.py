@@ -126,7 +126,7 @@ class Hitboxes:
     def touches_table(self, q: np.ndarray) -> bool:
         """Whether a hitbox is inside the table, for joints q."""
         centers, radii = self.world(q)
-        return bool((table_gap(centers, radii, self._cell) < 0).any())
+        return bool(in_table(centers, radii, self._cell).any())
 
     def touches(self, q: np.ndarray, phi: float, voxels: Voxels, present: np.ndarray) -> bool:
         """Whether a hitbox touches one of the cubes still there (a mask over all cubes), with the table at phi."""
@@ -149,17 +149,17 @@ def touched(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: flo
     return hit
 
 
-def table_gap(centers: np.ndarray, radii: np.ndarray, cell: Cell) -> np.ndarray:
-    """Gap [m] between each sphere, centers in the world, and the table: a cylinder from the floor to the
-    table top. Negative means the sphere is inside the table."""
+def in_table(centers: np.ndarray, radii: np.ndarray, cell: Cell) -> np.ndarray:
+    """For each sphere (centers in the world), whether it touches the table, a cylinder from the floor to
+    the table top. As with the cubes, it touches when the point of the table nearest to its center is
+    closer than its radius."""
     x, y, top = cell.table_top.t
-    # How far each center is outside the side of the table, and outside its top or the floor
-    radial = np.hypot(centers[:, 0] - x, centers[:, 1] - y) - TABLE_RADIUS
-    vertical = np.abs(centers[:, 2] - top / 2) - top / 2
-    # Outside the cylinder: the distance to its nearest point. Inside: minus the distance to its nearest face
-    outside = np.hypot(np.maximum(radial, 0.0), np.maximum(vertical, 0.0))
-    inside = np.minimum(np.maximum(radial, vertical), 0.0)
-    return outside + inside - radii
+    # How far each center is past the side of the table and above its top; 0 when it is not
+    past_side = np.maximum(np.hypot(centers[:, 0] - x, centers[:, 1] - y) - TABLE_RADIUS, 0.0)
+    above_top = np.maximum(centers[:, 2] - top, 0.0)
+    # Distance from the center to the nearest point of the table, 0 when the center is inside it
+    distance = np.hypot(past_side, above_top)
+    return distance < radii
 
 
 def sphere_cube_clearance(centers: np.ndarray, radii: np.ndarray, cubes: np.ndarray, size: float) -> np.ndarray:

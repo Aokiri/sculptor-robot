@@ -38,6 +38,15 @@ def present_at(log: Log, schedule: Schedule, step: int) -> np.ndarray:
     return present
 
 
+def joint_move_steps(schedule: Schedule) -> list[int]:
+    """The steps of the joint-space moves, the moves without a goal for the tip."""
+    steps = []
+    for move in schedule.moves:
+        if move.tip_goal is None:
+            steps.extend(range(move.start, move.stop))
+    return steps
+
+
 def hitbox_contacts(robot: rtb.Robot, cell: Cell, log: Log, schedule: Schedule) -> int:
     """Steps of the joint-space moves at which a hitbox touches a cube that is still there.
 
@@ -48,15 +57,12 @@ def hitbox_contacts(robot: rtb.Robot, cell: Cell, log: Log, schedule: Schedule) 
     hitboxes = {CHISEL.cut: Hitboxes(robot, cell, CHISEL), ROUGH.cut: Hitboxes(robot, cell, ROUGH)}
     voxels = log.voxels
     contacts = 0
-    for move in schedule.moves:
-        if move.tip_goal is not None:
-            continue
-        for step in range(move.start, move.stop):
-            present = present_at(log, schedule, step)
-            centers, radii = hitboxes[schedule.cut[step]].world(log.q[step])
-            centers = cell.world_to_block(centers, log.phi[step])
-            if touched(centers, radii, voxels.centers[present], voxels.size).any():
-                contacts += 1
+    for step in joint_move_steps(schedule):
+        present = present_at(log, schedule, step)
+        centers, radii = hitboxes[schedule.cut[step]].world(log.q[step])
+        centers = cell.world_to_block(centers, log.phi[step])
+        if touched(centers, radii, voxels.centers[present], voxels.size).any():
+            contacts += 1
     return contacts
 
 
