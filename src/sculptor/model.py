@@ -10,7 +10,7 @@ from pathlib import Path
 import numpy as np
 import trimesh
 
-# Chosen in notebook 00 from the step times of Swift
+# Chosen in notebook 02, section 3: detail of the statue against the number of cubes
 CUBE_SIZE: float = 0.03
 
 # The arm reaches every cube up to 0.54 m; 0.42 m has fewer cubes, so every run is shorter (notebook 03)
