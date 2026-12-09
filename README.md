@@ -6,7 +6,7 @@
 
 A Panda arm carves a statue out of a marble block that sits on a rotating table. Everything is simulated, with Python and the Robotics Toolbox for the control and Swift for the 3D view.
 
-Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: the frames of the cell, the voxelization of a 3D model, the reach and collision checks, the controller of the arm, the table following a motion profile with a PID, the full carving of the pawn saved as a log, and the comparison of open and closed loop with noise on the joints. On top of it, notebook 08 adds a rough tool, a finishing pass with other orientations of the chisel and an adaptive retreat, which carve the whole block without touching the pawn, and notebook 09 locates the hitbox contacts of the minimum, animates the terms of the table PID and compares two carving orders, and notebook 10 measures how close the arm gets to a singular pose (see Extensions below).
+Midterm project of *Robot Control Applications* (SUPSI). The minimum is done: the frames of the cell, the voxelization of a 3D model, the reach and collision checks, the controller of the arm, the table following a motion profile with a PID, the full carving of the pawn saved as a log, and the comparison of open and closed loop with noise on the joints. On top of it, notebook 08 adds a rough tool, a finishing pass with other orientations of the chisel and an adaptive retreat, which carve the whole block without touching the pawn. Notebook 09 checks for block contacts during table turns and arm repositioning. Notebook 10 measures how close the arm gets to a singular pose (see Extensions below).
 
 <table>
   <tr>
@@ -100,7 +100,7 @@ Each choice was measured in a notebook before fixing it in `src/sculptor/`.
 
 ## Extensions
 
-The first three are options of `make_plan` and `make_schedule`; with one plan and one retreat the carving is the minimum. Notebook 08 compares each one with the minimum, without noise. The other four, in notebooks 09 and 10, look closer at the minimum.
+The first three are options of `make_plan` and `make_schedule`; with one plan and one retreat the carving is the minimum. Notebook 08 compares each one with the minimum, without noise. Notebooks 09 and 10 examine contacts and singularities during the baseline carving.
 
 | Extension | What it does | Against the minimum | Owner |
 |-----------|--------------|---------------------|-------|
@@ -108,8 +108,6 @@ The first three are options of `make_plan` and `make_schedule`; with one plan an
 | Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 33.63 min | Alan |
 | Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block or the table on its way | 0 hitbox contacts, against 15 in the minimum and 55 with the rough tool, and 1 step with a hitbox inside the table, against 19; 33.73 min in all | Alan |
 | Contact trace | Every sphere-cube overlap of the minimum, during the table turns and the joint-space moves (`contact_trace`) | 0 contacts in the 59 turns; the 15 contact steps are four episodes of the chisel on side 0 | Giorgio |
-| PID terms | An animation of the P, I and D torques on a 90-degree step | The integral still pushes at the goal and the table peaks at 115.40 degrees | Giorgio |
-| Radial order | Each side starts with the cubes farthest from the axis instead of the closest to the robot | The same 35 blocked cubes, and an IK pose path of 710.88 rad against 365.50 | Giorgio |
 | Distance to singularities | The smallest singular value of the Jacobian of the tip along the carving and at the poses of the finishing pass, against the singular pose qz and the ready pose qr | At least 0.0427 while the controller moves the tip, 0.21 of qr; the finishing pass at least 0.46 of qr | Emmanuel |
 
 ## Folders
@@ -177,7 +175,7 @@ On Windows, Swift cannot load meshes out of the box. The notebooks fix this in t
 | `05_table_control` | Models the table, tunes its PID and motion profile, carves the pawn and saves the log | about 2 min |
 | `06_control_comparison` | Compares open and closed loop with noise on the joints, from the saved runs | about 1.5 min from the saved runs, about 5 min with `RECOMPUTE = True` |
 | `08_extension_toolbox` | Extension: the rough tool, the finishing pass and the adaptive retreat, each against the minimum | about 8 min |
-| `09_extension_contacts` | Extension: where the hitbox contacts of the minimum are, the terms of the table PID and the radial carving order | about 3 min |
+| `09_extension_contacts` | Block contacts during table turns and arm repositioning | about 4 min |
 | `10_extension_singularities` | Extension: how close the arm gets to a singular pose during the carving and in the finishing pass | about 2 min |
 
 **Saved results.** Results that the next notebooks read are saved in `results/<notebook>/`. `05_table_control` saves the log of the carving of the pawn in `results/05_table_control/carving_pawn.npz` (about 4 MB; every step of the joints, the table angle and the target, and when each cube was removed), and writes it again every time it runs. `06_control_comparison` reads `results/06_control_comparison/runs.csv` (one row per run) and the logs of four runs in `results/06_control_comparison/logs/`. `uv run python -m experiments.control_comparison --jobs 12` computes them again (about 2 min with 12 processes), and so does `RECOMPUTE = True` in the setup of the notebook.
