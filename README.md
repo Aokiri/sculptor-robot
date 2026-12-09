@@ -108,7 +108,7 @@ The first three are options of `make_plan` and `make_schedule`; with one plan an
 | Finishing pass | The cubes the chisel cannot reach get another orientation of the chisel, and the arm keeps one configuration for the whole pass | 0 marble cubes left instead of 35, 33.63 min | Alan |
 | Adaptive retreat | The tool backs out 12, 15 or 20 cm instead of 9 when 9 would make it touch the block or the table on its way | 0 hitbox contacts, against 15 in the minimum and 55 with the rough tool, and 1 step with a hitbox inside the table, against 19; 33.73 min in all | Alan |
 | Contact trace | Every sphere-cube overlap of the minimum, during the table turns and the joint-space moves (`contact_trace`) | 0 contacts in the 59 turns; the 15 contact steps are four episodes of the chisel on side 0 | Giorgio |
-| Distance to singularities | The smallest singular value of the Jacobian of the tip along the carving and at the poses of the finishing pass, against the singular pose qz and the ready pose qr | At least 0.0427 while the controller moves the tip, 0.21 of qr; the finishing pass at least 0.46 of qr | Emmanuel |
+| Distance to singularities | The smallest singular value of the Jacobian of the tip along the carving and at the poses of the finishing pass, against the singular pose qz and the ready pose qr | At least 0.0427 while the controller moves the tip, against 0.2030 at qr; at the 35 finishing poses at least 0.0939, against 0.0444 at the 1572 poses of the minimum | Emmanuel |
 
 ## Folders
 
