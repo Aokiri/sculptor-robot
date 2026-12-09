@@ -182,7 +182,7 @@ On Windows, Swift cannot load meshes out of the box. The notebooks fix this in t
 
 **Saved results.** Results that the next notebooks read are saved in `results/<notebook>/`. `05_table_control` saves the log of the carving of the pawn in `results/05_table_control/carving_pawn.npz` (about 4 MB; every step of the joints, the table angle and the target, and when each cube was removed), and writes it again every time it runs. `06_control_comparison` reads `results/06_control_comparison/runs.csv` (one row per run) and the logs of four runs in `results/06_control_comparison/logs/`. `uv run python -m experiments.control_comparison --jobs 12` computes them again (about 2 min with 12 processes), and so does `RECOMPUTE = True` in the setup of the notebook.
 
-**Recordings.** The Swift scenes are recorded as GIFs in `results/recordings/`, named after their notebook (`01_cell_frames_turn.gif`), and shown in the notebooks and in their HTML export. A notebook records a scene only when its GIF is missing or when `RECORD = True` in its setup; otherwise it shows the saved one.
+**Recordings.** The Swift scenes are recorded as GIFs in `results/recordings/`, named after their notebook (`01_cell_frames_turn.gif`), and shown in the notebooks and in their HTML export. A notebook records a scene only when its GIF is missing or when `RECORD = True` in its setup; otherwise it shows the saved one. Notebook 08 also records the demo video of the whole carving, `results/recordings/08_extension_demo.mp4` (about 75 s), with ffmpeg.
 
 ## Recording the GIFs again
 
