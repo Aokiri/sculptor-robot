@@ -7841,8 +7841,24 @@ a.anchor-link {
 <span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.controller</span><span class="w"> </span><span class="kn">import</span> <span class="n">MAX_SPEED</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.evaluation</span><span class="w"> </span><span class="kn">import</span> <span class="n">summarize</span><span class="p">,</span> <span class="n">table_contacts</span>
 <span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.model</span><span class="w"> </span><span class="kn">import</span> <span class="n">MODELS</span><span class="p">,</span> <span class="n">STATUE_HEIGHT</span><span class="p">,</span> <span class="n">voxelize</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.scene</span><span class="w"> </span><span class="kn">import</span> <span class="n">RECORDINGS</span><span class="p">,</span> <span class="n">first_cubes_after_turn</span><span class="p">,</span> <span class="n">fix_mesh_paths</span><span class="p">,</span> <span class="n">record_replay</span><span class="p">,</span> <span class="n">show_gif</span>
-<span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.table</span><span class="w"> </span><span class="kn">import</span> <span class="n">INERTIA</span><span class="p">,</span> <span class="n">KD</span><span class="p">,</span> <span class="n">KI</span><span class="p">,</span> <span class="n">KP</span><span class="p">,</span> <span class="n">OMEGA_TOLERANCE</span><span class="p">,</span> <span class="n">PHI_TOLERANCE</span><span class="p">,</span> <span class="n">PID</span><span class="p">,</span> <span class="n">Table</span><span class="p">,</span> <span class="n">profile</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.scene</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">RECORDINGS</span><span class="p">,</span>
+    <span class="n">first_cubes_after_turn</span><span class="p">,</span>
+    <span class="n">fix_mesh_paths</span><span class="p">,</span>
+    <span class="n">record_replay</span><span class="p">,</span>
+    <span class="n">show_gif</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">sculptor.table</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">INERTIA</span><span class="p">,</span>
+    <span class="n">KD</span><span class="p">,</span>
+    <span class="n">KI</span><span class="p">,</span>
+    <span class="n">KP</span><span class="p">,</span>
+    <span class="n">OMEGA_TOLERANCE</span><span class="p">,</span>
+    <span class="n">PHI_TOLERANCE</span><span class="p">,</span>
+    <span class="n">PID</span><span class="p">,</span>
+    <span class="n">Table</span><span class="p">,</span>
+    <span class="n">profile</span><span class="p">,</span>
+<span class="p">)</span>
 
 <span class="c1"># Closing a Swift window leaves a few websocket tasks pending; they are harmless</span>
 <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="s2">"asyncio"</span><span class="p">)</span><span class="o">.</span><span class="n">setLevel</span><span class="p">(</span><span class="n">logging</span><span class="o">.</span><span class="n">CRITICAL</span><span class="p">)</span>
@@ -7898,6 +7914,7 @@ a.anchor-link {
     <span class="n">table</span> <span class="o">=</span> <span class="n">Table</span><span class="p">()</span>
     <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
     <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">DURATION</span> <span class="o">/</span> <span class="n">DT</span><span class="p">)):</span>
+        <span class="c1"># The PID uses the gap between the requested angle and the current table angle.</span>
         <span class="n">torque</span> <span class="o">=</span> <span class="n">pid</span><span class="p">(</span><span class="n">profile</span><span class="p">(</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">GOAL</span><span class="p">,</span> <span class="p">(</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">DT</span><span class="p">,</span> <span class="n">turn_time</span><span class="p">)</span> <span class="o">-</span> <span class="n">table</span><span class="o">.</span><span class="n">phi</span><span class="p">)</span>
         <span class="n">table</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">torque</span><span class="p">,</span> <span class="n">DT</span><span class="p">)</span>
         <span class="n">p</span><span class="p">,</span> <span class="n">i</span><span class="p">,</span> <span class="n">d</span> <span class="o">=</span> <span class="n">pid</span><span class="o">.</span><span class="n">terms</span>
@@ -8276,6 +8293,7 @@ a.anchor-link {
     <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="nb">int</span><span class="p">(</span><span class="n">DURATION</span> <span class="o">/</span> <span class="n">DT</span><span class="p">)):</span>
         <span class="n">s</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">k</span> <span class="o">*</span> <span class="n">DT</span> <span class="o">/</span> <span class="n">turn_time</span><span class="p">,</span> <span class="mf">1.0</span><span class="p">)</span>
         <span class="c1"># phi*'' = delta phi (6 - 12 s) / T^2 while the profile runs, and zero after it</span>
+        <span class="c1"># This torque uses the planned acceleration alone, so it cannot correct an angle error.</span>
         <span class="n">torque</span> <span class="o">=</span> <span class="n">INERTIA</span> <span class="o">*</span> <span class="n">GOAL</span> <span class="o">*</span> <span class="p">(</span><span class="mi">6</span> <span class="o">-</span> <span class="mi">12</span> <span class="o">*</span> <span class="n">s</span><span class="p">)</span> <span class="o">/</span> <span class="n">turn_time</span><span class="o">**</span><span class="mi">2</span> <span class="k">if</span> <span class="n">s</span> <span class="o">&lt;</span> <span class="mf">1.0</span> <span class="k">else</span> <span class="mf">0.0</span>
         <span class="n">table</span><span class="o">.</span><span class="n">step</span><span class="p">(</span><span class="n">torque</span><span class="p">,</span> <span class="n">DT</span><span class="p">)</span>
         <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">({</span><span class="s2">"t [s]"</span><span class="p">:</span> <span class="p">(</span><span class="n">k</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span> <span class="o">*</span> <span class="n">DT</span><span class="p">,</span> <span class="s2">"phi [rad]"</span><span class="p">:</span> <span class="n">table</span><span class="o">.</span><span class="n">phi</span><span class="p">,</span> <span class="s2">"omega [rad/s]"</span><span class="p">:</span> <span class="n">table</span><span class="o">.</span><span class="n">omega</span><span class="p">,</span>
@@ -8473,6 +8491,7 @@ a.anchor-link {
 <span class="n">log</span> <span class="o">=</span> <span class="n">carving</span><span class="o">.</span><span class="n">run</span><span class="p">(</span><span class="n">panda</span><span class="p">,</span> <span class="n">cell</span><span class="p">,</span> <span class="n">voxels</span><span class="p">,</span> <span class="n">schedule</span><span class="p">,</span> <span class="n">Settings</span><span class="p">())</span>
 <span class="n">save_log</span><span class="p">(</span><span class="n">log</span><span class="p">,</span> <span class="n">RESULTS</span> <span class="o">/</span> <span class="s2">"carving_pawn.npz"</span><span class="p">)</span>
 
+<span class="c1"># A missing target marks a table turn. A switch from False to True counts one new turn.</span>
 <span class="n">turning</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isnan</span><span class="p">(</span><span class="n">log</span><span class="o">.</span><span class="n">goal</span><span class="p">[:,</span> <span class="mi">0</span><span class="p">])</span>
 <span class="n">at_limit</span> <span class="o">=</span> <span class="p">((</span><span class="n">log</span><span class="o">.</span><span class="n">q</span> <span class="o">&lt;=</span> <span class="n">panda</span><span class="o">.</span><span class="n">qlim</span><span class="p">[</span><span class="mi">0</span><span class="p">])</span> <span class="o">|</span> <span class="p">(</span><span class="n">log</span><span class="o">.</span><span class="n">q</span> <span class="o">&gt;=</span> <span class="n">panda</span><span class="o">.</span><span class="n">qlim</span><span class="p">[</span><span class="mi">1</span><span class="p">]))</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)</span>
 <span class="c1"># The speed of the joints between two steps, against the limits of the Panda</span>

@@ -93,6 +93,7 @@ class Cell:
 
     def tip_target(self, p_W: np.ndarray, tilt: float = APPROACH_TILT, yaw: float = 0.0) -> sm.SE3:
         """Pose of the chisel tip at a point of the world, pointing at the table, tilted down by tilt
-        and turned sideways by yaw (about the vertical)."""
+        and turned sideways by yaw (which is a turn about the vertical, used mostly for the finishing pass)."""
         x, y = self._table_top.t[:2]
+        # This one is readed left to right, important.
         return sm.SE3(p_W) * sm.SE3.Rz(np.arctan2(y, x) + yaw) * sm.SE3.Ry(np.pi / 2 + tilt)
