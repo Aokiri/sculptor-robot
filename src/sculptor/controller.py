@@ -67,11 +67,11 @@ def servo(robot: rtb.Robot, cell: Cell, q: np.ndarray, target: sm.SE3, q_posture
     A joint that reaches one of its limits stays there, as on the real arm.
     """
     path = []
-    for _ in range(MAX_STEPS):
-        q = q + rrmc(robot, cell, q, target, q_posture) * dt
-        q = np.clip(q, robot.qlim[0], robot.qlim[1])
+    for _ in range(MAX_STEPS):  # at most 600 steps, 30 s
+        q = q + rrmc(robot, cell, q, target, q_posture) * dt  # one step of the controller, integrated
+        q = np.clip(q, robot.qlim[0], robot.qlim[1]) # a joint at its limit stays there
         path.append(q)
-        if np.linalg.norm(target.t - robot.fkine(q, tool=cell.tip).t) < tol:
+        if np.linalg.norm(target.t - robot.fkine(q, tool=cell.tip).t) < tol:  # within 1mm: arrived
             return np.array(path)
     raise RuntimeError("the tip did not reach its target")
 
